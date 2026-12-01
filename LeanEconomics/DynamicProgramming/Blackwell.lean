@@ -145,6 +145,12 @@ theorem tendsto_iterate_valueFunction (v : S →ᵇ ℝ) :
     Tendsto (fun n => T^[n] v) atTop (𝓝 (h.valueFunction hβ)) :=
   (h.contractingWith hβ).tendsto_iterate_fixedPoint v
 
+/-- Value function iteration converges at every state. -/
+theorem tendsto_iterate_valueFunction_apply (v : S →ᵇ ℝ) (s : S) :
+    Tendsto (fun n => T^[n] v s) atTop (𝓝 (h.valueFunction hβ s)) :=
+  ((BoundedContinuousFunction.evalCLM ℝ s).continuous.tendsto _).comp
+    (h.tendsto_iterate_valueFunction hβ v)
+
 /-- The geometric error bound for value function iteration: after `n` iterations from a
 guess `v`, the distance to the value function is at most `βⁿ / (1 - β)` times the size of
 the first update. This is the a priori bound behind the usual stopping rule. -/
@@ -176,6 +182,30 @@ theorem affine (f : S →ᵇ ℝ) (β : ℝ≥0) :
 
 end Blackwell
 
+/-- The domination in `Blackwell.valueFunction_le` need only hold on a class of continuation
+values that contains `0` and that the dominated operator preserves, since value function
+iteration from `0` never leaves it. -/
+theorem Blackwell.valueFunction_le_on {β₁ β₂ : ℝ≥0} {T₁ T₂ : (S →ᵇ ℝ) → (S →ᵇ ℝ)}
+    (h₁ : Blackwell β₁ T₁) (h₂ : Blackwell β₂ T₂) (hβ₁ : β₁ < 1) (hβ₂ : β₂ < 1)
+    (C : (S →ᵇ ℝ) → Prop) (hC0 : C 0) (hC : ∀ v, C v → C (T₁ v))
+    (hle : ∀ v : S →ᵇ ℝ, C v → ⇑(T₁ v) ≤ ⇑(T₂ v)) (s : S) :
+    h₁.valueFunction hβ₁ s ≤ h₂.valueFunction hβ₂ s := by
+  have hmemC : ∀ n : ℕ, C (T₁^[n] (0 : S →ᵇ ℝ)) := by
+    intro n
+    induction n with
+    | zero => simpa using hC0
+    | succ k ih => rw [Function.iterate_succ_apply']; exact hC _ ih
+  have hiter : ∀ n : ℕ, ⇑(T₁^[n] (0 : S →ᵇ ℝ)) ≤ ⇑(T₂^[n] (0 : S →ᵇ ℝ)) := by
+    intro n
+    induction n with
+    | zero => simp
+    | succ k ih =>
+        rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
+        exact le_trans (hle _ (hmemC k)) (h₂.monotone ih)
+  exact le_of_tendsto_of_tendsto (h₁.tendsto_iterate_valueFunction_apply hβ₁ 0 s)
+    (h₂.tendsto_iterate_valueFunction_apply hβ₂ 0 s)
+    (Filter.Eventually.of_forall fun n => hiter n s)
+
 /-- **A dominated operator has a dominated fixed point.** If one Bellman operator never returns
 more than another, its value function never does either.
 
@@ -188,23 +218,9 @@ same place stays ordered. -/
 theorem Blackwell.valueFunction_le {β₁ β₂ : ℝ≥0} {T₁ T₂ : (S →ᵇ ℝ) → (S →ᵇ ℝ)}
     (h₁ : Blackwell β₁ T₁) (h₂ : Blackwell β₂ T₂) (hβ₁ : β₁ < 1) (hβ₂ : β₂ < 1)
     (hle : ∀ v : S →ᵇ ℝ, ⇑(T₁ v) ≤ ⇑(T₂ v)) (s : S) :
-    h₁.valueFunction hβ₁ s ≤ h₂.valueFunction hβ₂ s := by
-  have hiter : ∀ n : ℕ, ⇑(T₁^[n] (0 : S →ᵇ ℝ)) ≤ ⇑(T₂^[n] (0 : S →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => simp
-    | succ k ih =>
-        rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
-        exact le_trans (hle _) (h₂.monotone ih)
-  have hl₁ := h₁.tendsto_iterate_valueFunction hβ₁ (0 : S →ᵇ ℝ)
-  have hl₂ := h₂.tendsto_iterate_valueFunction hβ₂ (0 : S →ᵇ ℝ)
-  have hp₁ : Filter.Tendsto (fun n => T₁^[n] (0 : S →ᵇ ℝ) s) Filter.atTop
-      (𝓝 (h₁.valueFunction hβ₁ s)) :=
-    ((BoundedContinuousFunction.evalCLM ℝ s).continuous.tendsto _).comp hl₁
-  have hp₂ : Filter.Tendsto (fun n => T₂^[n] (0 : S →ᵇ ℝ) s) Filter.atTop
-      (𝓝 (h₂.valueFunction hβ₂ s)) :=
-    ((BoundedContinuousFunction.evalCLM ℝ s).continuous.tendsto _).comp hl₂
-  exact le_of_tendsto_of_tendsto hp₁ hp₂ (Filter.Eventually.of_forall fun n => hiter n s)
+    h₁.valueFunction hβ₁ s ≤ h₂.valueFunction hβ₂ s :=
+  h₁.valueFunction_le_on h₂ hβ₁ hβ₂ (fun _ => True) trivial (fun _ _ => trivial)
+    (fun v _ => hle v) s
 
 /-! ### Monotonicity of the value function
 

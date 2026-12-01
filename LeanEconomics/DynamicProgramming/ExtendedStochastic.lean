@@ -340,11 +340,8 @@ theorem valueFunction_le_const {c : ℝ} (hc : D.rewardMax + D.discount * c ≤ 
     | succ k ih =>
         rw [Function.iterate_succ_apply']
         exact le_trans (D.blackwell.monotone ih) (D.bellman_const_le hc)
-  have hlim := D.tendsto_iterate_valueFunction (const S c)
-  have hpt : Filter.Tendsto (fun n => D.bellman^[n] (const S c) s) Filter.atTop
-      (𝓝 (D.valueFunction s)) :=
-    ((BoundedContinuousFunction.evalCLM ℝ s).continuous.tendsto _).comp hlim
-  exact le_of_tendsto' hpt fun n => hiter n s
+  exact le_of_tendsto' (D.blackwell.tendsto_iterate_valueFunction_apply D.discount_lt_one _ s)
+    fun n => hiter n s
 
 theorem const_le_valueFunction {c : ℝ} (hc : c ≤ D.rewardMin + D.discount * c) (s : S) :
     c ≤ D.valueFunction s := by
@@ -355,11 +352,8 @@ theorem const_le_valueFunction {c : ℝ} (hc : c ≤ D.rewardMin + D.discount * 
     | succ k ih =>
         rw [Function.iterate_succ_apply']
         exact le_trans (D.le_bellman_const hc) (D.blackwell.monotone ih)
-  have hlim := D.tendsto_iterate_valueFunction (const S c)
-  have hpt : Filter.Tendsto (fun n => D.bellman^[n] (const S c) s) Filter.atTop
-      (𝓝 (D.valueFunction s)) :=
-    ((BoundedContinuousFunction.evalCLM ℝ s).continuous.tendsto _).comp hlim
-  exact ge_of_tendsto' hpt fun n => hiter n s
+  exact ge_of_tendsto' (D.blackwell.tendsto_iterate_valueFunction_apply D.discount_lt_one _ s)
+    fun n => hiter n s
 
 /-- **A dominated operator has a dominated value function, on an invariant class.** The
 domination need only hold on a class of continuation values that contains `0` and that the
@@ -370,29 +364,9 @@ reward is nonnegative. -/
 theorem valueFunction_le_of_bellman_le_on (D₁ D₂ : ExtendedStochasticProgram S A Z)
     (C : (S →ᵇ ℝ) → Prop) (hC0 : C 0) (hC : ∀ v, C v → C (D₁.bellman v))
     (hle : ∀ v : S →ᵇ ℝ, C v → ⇑(D₁.bellman v) ≤ ⇑(D₂.bellman v)) (s : S) :
-    D₁.valueFunction s ≤ D₂.valueFunction s := by
-  have hmemC : ∀ n : ℕ, C (D₁.bellman^[n] (0 : S →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => simpa using hC0
-    | succ k ih => rw [Function.iterate_succ_apply']; exact hC _ ih
-  have hiter : ∀ n : ℕ,
-      ⇑(D₁.bellman^[n] (0 : S →ᵇ ℝ)) ≤ ⇑(D₂.bellman^[n] (0 : S →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => simp
-    | succ k ih =>
-        rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
-        exact le_trans (hle _ (hmemC k)) (D₂.blackwell.monotone ih)
-  have hp₁ : Filter.Tendsto (fun n => D₁.bellman^[n] (0 : S →ᵇ ℝ) s) Filter.atTop
-      (𝓝 (D₁.valueFunction s)) :=
-    ((BoundedContinuousFunction.evalCLM ℝ s).continuous.tendsto _).comp
-      (D₁.tendsto_iterate_valueFunction 0)
-  have hp₂ : Filter.Tendsto (fun n => D₂.bellman^[n] (0 : S →ᵇ ℝ) s) Filter.atTop
-      (𝓝 (D₂.valueFunction s)) :=
-    ((BoundedContinuousFunction.evalCLM ℝ s).continuous.tendsto _).comp
-      (D₂.tendsto_iterate_valueFunction 0)
-  exact le_of_tendsto_of_tendsto hp₁ hp₂ (Filter.Eventually.of_forall fun n => hiter n s)
+    D₁.valueFunction s ≤ D₂.valueFunction s :=
+  D₁.blackwell.valueFunction_le_on D₂.blackwell D₁.discount_lt_one D₂.discount_lt_one C hC0 hC
+    hle s
 
 /-- **Nonnegative rewards give a nonnegative value.** -/
 theorem zero_le_bellman (D : ExtendedStochasticProgram S A Z) (hmin : 0 ≤ D.rewardMin)
