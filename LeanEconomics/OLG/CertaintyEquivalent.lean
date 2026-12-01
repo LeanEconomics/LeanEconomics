@@ -361,7 +361,7 @@ closes on the single numerical inequality `c₀^CE - F ≤ margin`. Nothing else
 how precautionary saving moves with the rate, and no estimate at the higher rate.
 
 At Aiyagari's numbers with logarithmic utility, at zero wealth in the top earnings state across
-`r ∈ [4%, 6%]`, the floor of `Incidence.riskHumanWealth_le_stageConsumption` gives
+`r ∈ [4%, 6%]`, the floor of `AssetIncidence.riskHumanWealth_le_stageConsumption` gives
 `κ_{J-1}(y_max + H^risk_{J-1}) = 1.3184` against a true `c₀ = 1.4373`, the closed form gives
 `c₀^CE = 1.5463`, and the margin is `0.3287`. So `c₀^CE - F = 0.2280 ≤ 0.3287` and the route closes,
 with the floor at ninety-two per cent of the truth where eighty-five was required
