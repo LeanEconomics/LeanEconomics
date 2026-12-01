@@ -66,11 +66,8 @@ theorem integral_cesaro (μ₀ : ProbabilityMeasure P.State) (n : ℕ) (h : P.St
 
 /-- Integration against a bounded continuous function is weakly continuous. -/
 theorem continuous_integral_bcf (h : P.State →ᵇ ℝ) :
-    Continuous fun ν : ProbabilityMeasure P.State => ∫ s, h s ∂(ν : Measure P.State) := by
-  rw [continuous_iff_continuousAt]
-  intro μ
-  exact ProbabilityMeasure.tendsto_iff_forall_integral_tendsto.mp
-    (tendsto_id : Filter.Tendsto id (𝓝 μ) (𝓝 μ)) h
+    Continuous fun ν : ProbabilityMeasure P.State => ∫ s, h s ∂(ν : Measure P.State) :=
+  ProbabilityMeasure.continuous_integral_boundedContinuousFunction h
 
 omit [BorelSpace Z] in
 theorem abs_integral_le (ν : Measure P.State) [IsProbabilityMeasure ν] (h : P.State →ᵇ ℝ) :
