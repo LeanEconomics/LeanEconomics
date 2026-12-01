@@ -19,14 +19,14 @@ transitions carry along every history coincide (`marginals_eq_of_minor`).
   employment marginal at the history `ω` is `m (ω 0)`. The marginals move exogenously, so their
   gap to the design shrinks by `c` each period back; over an infinite past it is zero.
 
-This discharges the marginal hypothesis of `LawContraction.lean`, so for small capital shares
+This discharges the marginal hypothesis of `SlopeContraction.lean`, so for small capital shares
 (`SmallShare.lean`):
 
 * `smallShare_existsUnique_seqStateEquilibrium`: for CRRA utility and clamped Cobb–Douglas
   prices with depreciation `δ > 0`, under the Krusell–Smith employment design, there is a share
   `α₀ > 0` below which **there is exactly one sequence-state equilibrium**. It is the Markov
   equilibrium on `(z, μ)`, forgets old shocks at a geometric rate, and matched expectations are
-  within an explicit bound of it (`LawContraction.lean`).
+  within an explicit bound of it (`SlopeContraction.lean`).
 -/
 
 open Set Filter Topology MeasureTheory

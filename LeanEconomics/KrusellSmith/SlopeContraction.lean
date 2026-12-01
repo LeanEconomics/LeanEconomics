@@ -8,12 +8,13 @@ import LeanEconomics.KrusellSmith.LawContraction
 /-!
 # The contraction with a sharper saving slope
 
-`Contraction.lean` and `LawContraction.lean` bound the slope of saving in assets by the gross
-return bound `R̄` (`abs_policy_sub_le`), so they need `λ R̄ < 1`, which with `β R̄ < λ` forces
-`β R̄² < 1` and, for `λ = 1`, gross returns below one. Here the slope is any `θ` that bounds it
-(`SavingSlope θ`) — for CRRA the minimal-MPC slope `R̄ (β R̄)^{1/γ} / R̲` (`MinimalMPC.lean`) —
-and only `λ θ < 1` is needed (`SlopeContraction`), together with the base hypotheses of Track A
-(`ContractionBase`: `β R̄ < λ ≤ 1`, the marginal-utility bounds, prices Lipschitz in capital).
+`ContractionHyp` (`Contraction.lean`) and `lawRate` (`LawContraction.lean`) bound the slope of
+saving in assets by the gross return bound `R̄` (`abs_policy_sub_le`), so they need `λ R̄ < 1`,
+which with `β R̄ < λ` forces `β R̄² < 1` and, for `λ = 1`, gross returns below one. Here the
+slope is any `θ` that bounds it (`SavingSlope θ`) — for CRRA the minimal-MPC slope
+`R̄ (β R̄)^{1/γ} / R̲` (`MinimalMPC.lean`) — and only `λ θ < 1` is needed (`SlopeContraction`),
+together with the base hypotheses of Track A (`ContractionBase`: `β R̄ < λ ≤ 1`, the
+marginal-utility bounds, prices Lipschitz in capital).
 
 With `G = ℓ C + A / m` (`gain`), `κ_θ = λ G / (1 − λ θ)` and `r_θ = θ + G / (1 − κ_θ)`:
 
@@ -26,7 +27,10 @@ With `G = ℓ C + A / m` (`gain`), `κ_θ = λ G / (1 − λ θ)` and `r_θ = θ
   (`seqPolicy_gap_of_agree`, `seqCapital_gap_of_agree`) and **uniqueness**
   (`eq_of_rate_lt_one`) when `r_θ < 1`.
 
-The proofs are those of `LawContraction.lean` with `θ` in place of `R̄`.
+With `θ = R̄` (`ContractionHyp.toSlope`) these give `ContractionHyp.eqPath_gap`,
+`ContractionHyp.recursivePolicy_gap`, `ContractionHyp.distLE_lawOfMotion` at the rate `lawRate`,
+and `IsSeqStateEquilibrium.distLE_of_agree`, `distLE_run`, `seqPolicy_gap_of_agree`,
+`seqCapital_gap_of_agree` and `eq_of_lawRate_lt_one`.
 -/
 
 open Set Filter Topology BoundedContinuousFunction MeasureTheory
@@ -347,6 +351,122 @@ theorem eq_of_rate_lt_one (hr : S.rate < 1) {μ' : History Z → ProbabilityMeas
   exact sub_eq_zero.1 (abs_nonpos_iff.1 h0)
 
 end SlopeContraction
+
+/-! ### The case `θ = R̄` -/
+
+/-- The contraction hypotheses with the slope bound `R̄` as a `SlopeContraction`. -/
+noncomputable def ContractionHyp.toSlope (H : M.ContractionHyp) [Nonempty Z] :
+    M.SlopeContraction where
+  B := H.toContractionBase
+  θ := M.returnBound
+  θ_nonneg := M.returnBound_nonneg
+  slope := M.savingSlope_returnBound
+  lam_slope_lt := H.lam_return_lt
+
+theorem ContractionHyp.toSlope_κ (H : M.ContractionHyp) [Nonempty Z] : H.toSlope.κ = H.κ := rfl
+
+theorem ContractionHyp.toSlope_rate (H : M.ContractionHyp) [Nonempty Z] :
+    H.toSlope.rate = H.lawRate := rfl
+
+namespace ContractionHyp
+
+variable (H : M.ContractionHyp)
+include H
+
+variable {z : Z} {ν ν' : ProbabilityMeasure M.AState} {d : ℝ}
+
+/-- **The equilibrium capital paths from two distributions** are within `d / (1 − κ)` in the
+weighted norm. -/
+theorem eqPath_gap (hκ : H.κ < 1) (hd : DistLE d (ν : Measure M.AState) ν') (h : List Z) :
+    H.lam ^ h.length * |M.eqPath z ν h - M.eqPath z ν' h| ≤ d / (1 - H.κ) := by
+  have : Nonempty Z := ⟨z⟩
+  exact H.toSlope.seqEq_gap hκ hd (M.eqPath_spec z ν) (M.eqPath_spec z ν') h
+
+/-- **Today's saving policies from two distributions** differ by at most `G d / (1 − κ)`. -/
+theorem recursivePolicy_gap (hκ : H.κ < 1) (hd : DistLE d (ν : Measure M.AState) ν')
+    (x : M.AState) :
+    |M.recursivePolicy z ν x - M.recursivePolicy z ν' x| ≤ H.policyGain * (d / (1 - H.κ)) := by
+  have : Nonempty Z := ⟨z⟩
+  exact H.toSlope.recursivePolicy_gap hκ hd x
+
+/-- **The law of motion contracts at the rate `r = R̄ + G / (1 − κ)`.** -/
+theorem distLE_lawOfMotion (hκ : H.κ < 1) (hd : DistLE d (ν : Measure M.AState) ν') (z' : Z) :
+    DistLE (H.lawRate * d) (M.lawOfMotion z ν z' : Measure M.AState) (M.lawOfMotion z ν' z') := by
+  have : Nonempty Z := ⟨z⟩
+  exact H.toSlope.distLE_lawOfMotion hκ hd z'
+
+end ContractionHyp
+
+namespace IsSeqStateEquilibrium
+
+variable (H : M.ContractionHyp) (hκ : H.κ < 1) {μ : History Z → ProbabilityMeasure M.AState}
+  (hμ : M.IsSeqStateEquilibrium μ)
+include H hκ hμ
+
+/-- Under the contraction hypotheses, tomorrow's distribution is the law of motion of today's. -/
+theorem eq_lawOfMotion_tail (ω : History Z) :
+    μ ω = M.lawOfMotion (ω 1) (μ (History.tail ω)) (ω 0) := by
+  have : Nonempty Z := ⟨ω 0⟩
+  exact H.toSlope.eq_lawOfMotion_tail hκ hμ ω
+
+/-- **Fading memory**: histories agreeing over their last `T + 1` shocks carry distributions
+within `r ^ T · 2 assetCap`, when idiosyncratic marginals depend only on today's shock. -/
+theorem distLE_of_agree
+    (hm : ∀ ω ω' : History Z, ω 0 = ω' 0 →
+      M.initMass (μ ω : Measure M.AState) = M.initMass (μ ω' : Measure M.AState)) :
+    ∀ (T : ℕ) (ω ω' : History Z), (∀ n ≤ T, ω n = ω' n) →
+      DistLE (H.lawRate ^ T * (2 * M.assetCap)) (μ ω : Measure M.AState) (μ ω') := by
+  intro T ω
+  have : Nonempty Z := ⟨ω 0⟩
+  exact H.toSlope.distLE_of_agree hκ hμ hm T ω
+
+/-- **Burn-in**: the distribution today is within `r ^ T · 2 assetCap` of the one reached by
+starting from any `ν` with the right idiosyncratic marginal, `T` periods back, and running the
+law of motion along the realized shocks. -/
+theorem distLE_run :
+    ∀ (T : ℕ) (ω : History Z) (ν : ProbabilityMeasure M.AState),
+      M.initMass (ν : Measure M.AState) = M.initMass (μ (History.drop T ω) : Measure M.AState) →
+      DistLE (H.lawRate ^ T * (2 * M.assetCap)) (μ ω : Measure M.AState)
+        ((run M.lawMap T ω ν : ProbabilityMeasure M.AState) : Measure M.AState) := by
+  intro T ω
+  have : Nonempty Z := ⟨ω 0⟩
+  exact H.toSlope.distLE_run hκ hμ T ω
+
+/-- **Matched expectations, saving**: at histories agreeing over their last `T + 1` shocks,
+saving differs by at most `G r ^ T 2 assetCap / (1 − κ)` at every household state. -/
+theorem seqPolicy_gap_of_agree
+    (hm : ∀ ω ω' : History Z, ω 0 = ω' 0 →
+      M.initMass (μ ω : Measure M.AState) = M.initMass (μ ω' : Measure M.AState))
+    (T : ℕ) {ω ω' : History Z} (hag : ∀ n ≤ T, ω n = ω' n)
+    (a : ↥(Icc (0 : ℝ) M.assetCap)) (e : E) :
+    |(M.seqPolicy μ ω a e : ℝ) - M.seqPolicy μ ω' a e|
+      ≤ H.policyGain * (H.lawRate ^ T * (2 * M.assetCap) / (1 - H.κ)) := by
+  have : Nonempty Z := ⟨ω 0⟩
+  exact H.toSlope.seqPolicy_gap_of_agree hκ hμ hm T hag a e
+
+/-- **Matched expectations, capital**: at histories agreeing over their last `T + 1` shocks,
+capital at every future node `g` differs by at most `r ^ T 2 assetCap / ((1 − κ) λ^{|g|})`. -/
+theorem seqCapital_gap_of_agree
+    (hm : ∀ ω ω' : History Z, ω 0 = ω' 0 →
+      M.initMass (μ ω : Measure M.AState) = M.initMass (μ ω' : Measure M.AState))
+    (T : ℕ) {ω ω' : History Z} (hag : ∀ n ≤ T, ω n = ω' n) (g : List Z) :
+    H.lam ^ g.length * |M.seqCapital μ ω g - M.seqCapital μ ω' g|
+      ≤ H.lawRate ^ T * (2 * M.assetCap) / (1 - H.κ) := by
+  have : Nonempty Z := ⟨ω 0⟩
+  exact H.toSlope.seqCapital_gap_of_agree hκ hμ hm T hag g
+
+/-- **Uniqueness**: when `r < 1`, two sequence-state equilibria with the same idiosyncratic
+marginals at every history are equal. -/
+theorem eq_of_lawRate_lt_one (hr : H.lawRate < 1) {μ' : History Z → ProbabilityMeasure M.AState}
+    (hμ' : M.IsSeqStateEquilibrium μ')
+    (hm : ∀ ω : History Z,
+      M.initMass (μ ω : Measure M.AState) = M.initMass (μ' ω : Measure M.AState)) :
+    μ = μ' := by
+  funext ω
+  have : Nonempty Z := ⟨ω 0⟩
+  exact congrFun (H.toSlope.eq_of_rate_lt_one hκ hμ hr hμ' hm) ω
+
+end IsSeqStateEquilibrium
 
 end KSModel
 

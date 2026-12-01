@@ -117,26 +117,6 @@ theorem abs_wage_sub_le_lab (z : Z) (K L L' : ℝ) :
 
 end CobbDouglas
 
-namespace KSModel
-
-variable {M : KSModel Z E}
-
-/-- The contraction hypotheses with the slope bound `R̄` as a `SlopeContraction`. -/
-noncomputable def ContractionHyp.toSlope (H : M.ContractionHyp) [Nonempty Z] :
-    M.SlopeContraction where
-  B := H.toContractionBase
-  θ := M.returnBound
-  θ_nonneg := M.returnBound_nonneg
-  slope z₀ K a b l := M.abs_policy_sub_le z₀ K a b l
-  lam_slope_lt := H.lam_return_lt
-
-theorem ContractionHyp.toSlope_κ (H : M.ContractionHyp) [Nonempty Z] : H.toSlope.κ = H.κ := rfl
-
-theorem ContractionHyp.toSlope_rate (H : M.ContractionHyp) [Nonempty Z] :
-    H.toSlope.rate = H.lawRate := rfl
-
-end KSModel
-
 variable [Nonempty Z] [Nonempty E] (V : KSEnvironment Z E) (T : CobbDouglas Z) {γ : ℝ}
   (hγ : 0 < γ) {ε : ℝ} (hε : 0 < ε) (hminor : ∀ z z' e e', ε ≤ V.idioProb z z' e e')
 include hε hminor
