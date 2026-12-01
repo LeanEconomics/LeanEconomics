@@ -135,9 +135,8 @@ theorem partialSum_add_tail_le {s₀ : S} (p : D.Plan s₀) (N : ℕ) :
   | succ N ih =>
       have hβ : (0 : ℝ) ≤ (D.discount : ℝ) ^ N := by positivity
       -- the value function is its own Bellman value at the state the plan has reached
-      have hfix : D.bellmanFn D.valueFunction (p.state N) = D.valueFunction (p.state N) := by
-        conv_rhs => rw [← D.bellman_valueFunction]
-        rfl
+      have hfix : D.bellmanFn D.valueFunction (p.state N) = D.valueFunction (p.state N) :=
+        DFunLike.congr_fun D.bellman_valueFunction _
       have hstep : D.objective D.valueFunction (p.state N) (p.action N)
           ≤ D.valueFunction (p.state N) :=
         hfix ▸ D.le_bellmanFn D.valueFunction (p.action_mem N)

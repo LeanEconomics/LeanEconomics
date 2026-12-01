@@ -168,14 +168,26 @@ theorem abs_tail_le (N : ℕ) : |p.tail N| ≤ ‖D.valueFunction‖ :=
   p.abs_expectH_le (n := N) (f := fun h => D.valueFunction (p.state N h))
     fun h => D.valueFunction.norm_coe_le_norm _
 
+/-- The expected value function at date `N + 1`, split over the date-`N` history and the
+last shock. -/
+theorem tail_succ (N : ℕ) :
+    p.tail (N + 1) = ∑ h : Fin N → Z, p.histProb N h
+      * ∑ z : Z, D.prob z (p.state N h, p.action N h)
+        * D.valueFunction (p.state (N + 1) (Fin.snoc h z)) := by
+  rw [tail, sum_snoc]
+  refine Finset.sum_congr rfl fun h _ => ?_
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun z _ => ?_
+  rw [histProb_snoc]
+  ring
+
 /-- The Bellman inequality along the plan, as a comparison between REALS. -/
 theorem step_le (n : ℕ) (h : Fin n → Z) :
     p.rewardR n h + (D.discount : ℝ) * ∑ z : Z, D.prob z (p.state n h, p.action n h)
         * D.valueFunction (p.state (n + 1) (Fin.snoc h z))
       ≤ D.valueFunction (p.state n h) := by
-  have hfix : D.bellmanFn D.valueFunction (p.state n h) = D.valueFunction (p.state n h) := by
-    conv_rhs => rw [← D.bellman_valueFunction]
-    rfl
+  have hfix : D.bellmanFn D.valueFunction (p.state n h) = D.valueFunction (p.state n h) :=
+    DFunLike.congr_fun D.bellman_valueFunction _
   have hle := hfix ▸ D.le_bellmanFn D.valueFunction (p.action_mem n h)
   rw [objectiveE, ← p.coe_reward n h, ← EReal.coe_add, EReal.coe_le_coe_iff] at hle
   have hexp : D.expect D.valueFunction (p.state n h, p.action n h)
@@ -198,17 +210,7 @@ theorem partialSum_add_tail_le {s₀ : S} (p : D.Plan s₀) (N : ℕ) :
   | succ N ih =>
       have hβ : (0 : ℝ) ≤ (D.discount : ℝ) ^ N := by positivity
       have havg : p.expectH N (p.rewardR N) + (D.discount : ℝ) * p.tail (N + 1) ≤ p.tail N := by
-        have hsplit : p.tail (N + 1)
-            = ∑ h : Fin N → Z, p.histProb N h
-              * ∑ z : Z, D.prob z (p.state N h, p.action N h)
-                * D.valueFunction (p.state (N + 1) (Fin.snoc h z)) := by
-          rw [Plan.tail, sum_snoc]
-          refine Finset.sum_congr rfl fun h _ => ?_
-          rw [Finset.mul_sum]
-          refine Finset.sum_congr rfl fun z _ => ?_
-          rw [Plan.histProb_snoc]
-          ring
-        rw [Plan.expectH, hsplit, Plan.tail, Finset.mul_sum, ← Finset.sum_add_distrib]
+        rw [Plan.expectH, p.tail_succ, Plan.tail, Finset.mul_sum, ← Finset.sum_add_distrib]
         refine Finset.sum_le_sum fun h _ => ?_
         nlinarith [mul_le_mul_of_nonneg_left (p.step_le N h) (p.histProb_nonneg N h)]
       have hscaled := mul_le_mul_of_nonneg_left havg hβ
@@ -328,17 +330,7 @@ theorem policy_partialSum_add_tail (D : ExtendedStochasticProgram S A Z) (s₀ :
         rw [hexp, p.rewardR_eq N h]
         linarith [heq]
       have havg : p.expectH N (p.rewardR N) + (D.discount : ℝ) * p.tail (N + 1) = p.tail N := by
-        have hsplit : p.tail (N + 1)
-            = ∑ h : Fin N → Z, p.histProb N h
-              * ∑ z : Z, D.prob z (p.state N h, p.action N h)
-                * D.valueFunction (p.state (N + 1) (Fin.snoc h z)) := by
-          rw [Plan.tail, sum_snoc]
-          refine Finset.sum_congr rfl fun h _ => ?_
-          rw [Finset.mul_sum]
-          refine Finset.sum_congr rfl fun z _ => ?_
-          rw [Plan.histProb_snoc]
-          ring
-        rw [Plan.expectH, hsplit, Plan.tail, Finset.mul_sum, ← Finset.sum_add_distrib]
+        rw [Plan.expectH, p.tail_succ, Plan.tail, Finset.mul_sum, ← Finset.sum_add_distrib]
         refine Finset.sum_congr rfl fun h _ => ?_
         linear_combination (p.histProb N h) * hstep h
       have hscaled : (D.discount : ℝ) ^ N * (p.expectH N (p.rewardR N)

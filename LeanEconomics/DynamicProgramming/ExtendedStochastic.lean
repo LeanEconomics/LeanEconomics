@@ -390,9 +390,8 @@ theorem exists_optimal_policy (s : S) :
             ℝ) : EReal) := by
   obtain ⟨a, ha, heq⟩ := D.exists_optimal_action D.valueFunction s
   refine ⟨a, ha, ?_⟩
-  have hfix : D.bellmanFn D.valueFunction s = D.valueFunction s := by
-    conv_rhs => rw [← D.bellman_valueFunction]
-    rfl
+  have hfix : D.bellmanFn D.valueFunction s = D.valueFunction s :=
+    DFunLike.congr_fun D.bellman_valueFunction s
   rw [← hfix, ← heq]
   rfl
 
