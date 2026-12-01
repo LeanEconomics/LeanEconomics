@@ -269,20 +269,9 @@ theorem crra_minMPC_mul_le_consumptionFn {γ : ℝ} (hγ0 : 0 < γ) (hu : P.u = 
     (z : Z) {a : ℝ} (ha : a ∈ Icc (0 : ℝ) assetCap) :
     P.minMPC γ * P.resources (a, z) ≤ P.consumptionFn z a := by
   have hiter := P.crra_minMPC_mul_le_consumptionFnOf hγ0 hu hfl hκ hβ hβR hpos hcap
-  have hmem : ((a, z) : ℝ × Z).1 ∈ Icc assetFloor assetCap := by rw [hfl]; exact ha
-  have htend : Tendsto
-      (fun n => P.policyOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) (a, z)) atTop
-      (𝓝 (P.policy (a, z))) :=
-    P.tendsto_policyOf (P.toExtended.tendsto_iterate_valueFunction 0)
-      P.concaveSlices_valueFunction hmem
-  have htendc : Tendsto
-      (fun n => P.consumptionFnOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z a) atTop
-      (𝓝 (P.consumptionFn z a)) := by
-    have hcf : P.consumptionFn z a = P.resources (a, z) - P.policy (a, z) := rfl
-    rw [hcf]
-    simpa only [consumptionFnOf, consumption] using (tendsto_const_nhds (x := P.resources (a, z))
-      (f := atTop (α := ℕ))).sub htend
-  exact ge_of_tendsto htendc (Filter.Eventually.of_forall fun n => hiter n z a ha)
+  have hmem : a ∈ Icc assetFloor assetCap := by rw [hfl]; exact ha
+  exact ge_of_tendsto (P.tendsto_consumptionFnOf_iterate z hmem)
+    (Filter.Eventually.of_forall fun n => hiter n z a ha)
 
 /-- **The decline condition, from primitives.** Above an explicit asset level the household runs
 its assets down, because it consumes at least the share `κ` of cash on hand and
@@ -529,20 +518,9 @@ theorem hara_minMPC_mul_le_consumptionFn {γ η : ℝ} (hγ0 : 0 < γ) (hη : 0 
     (z : Z) {a : ℝ} (ha : a ∈ Icc (0 : ℝ) assetCap) :
     P.minMPC γ * (η + P.resources (a, z)) ≤ η + P.consumptionFn z a := by
   have hiter := P.hara_minMPC_mul_le_consumptionFnOf hγ0 hη hu hfl hκ hβ hβR hpos hcap
-  have hmem : ((a, z) : ℝ × Z).1 ∈ Icc assetFloor assetCap := by rw [hfl]; exact ha
-  have htend : Tendsto
-      (fun n => P.policyOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) (a, z)) atTop
-      (𝓝 (P.policy (a, z))) :=
-    P.tendsto_policyOf (P.toExtended.tendsto_iterate_valueFunction 0)
-      P.concaveSlices_valueFunction hmem
-  have htendc : Tendsto
-      (fun n => η + P.consumptionFnOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z a) atTop
-      (𝓝 (η + P.consumptionFn z a)) := by
-    have hcf : P.consumptionFn z a = P.resources (a, z) - P.policy (a, z) := rfl
-    rw [hcf, ← add_sub_assoc]
-    simpa only [consumptionFnOf, consumption, ← add_sub_assoc] using
-      (tendsto_const_nhds (x := η + P.resources (a, z)) (f := atTop (α := ℕ))).sub htend
-  exact ge_of_tendsto htendc (Filter.Eventually.of_forall fun n => hiter n z a ha)
+  have hmem : a ∈ Icc assetFloor assetCap := by rw [hfl]; exact ha
+  exact ge_of_tendsto ((P.tendsto_consumptionFnOf_iterate z hmem).const_add η)
+    (Filter.Eventually.of_forall fun n => hiter n z a ha)
 
 /-- **The share form.** `κ(η + m) ≤ η + c` is not a bound on the SHARE `c/m`, because of the
 constant. Charging the constant against the smallest cash on hand there can be gives one:

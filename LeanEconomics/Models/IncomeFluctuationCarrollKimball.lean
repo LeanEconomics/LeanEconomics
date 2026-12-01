@@ -358,6 +358,34 @@ theorem tendsto_policyOf {v : ℕ → (ℝ × Z) →ᵇ ℝ} {w : (ℝ × Z) →
       (P.policyOf_optimal w s)
   exact ⟨φ, by rw [← hLeq]; exact hlim'⟩
 
+/-- The consumption functions of the iterates from `0` converge pointwise to the consumption
+function. -/
+theorem tendsto_consumptionFnOf_iterate (z : Z) {a : ℝ} (ha : a ∈ Icc assetFloor assetCap) :
+    Tendsto (fun n => P.consumptionFnOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z a)
+      atTop (𝓝 (P.consumptionFn z a)) := by
+  have hp := P.tendsto_policyOf (P.toExtended.tendsto_iterate_valueFunction 0)
+    P.concaveSlices_valueFunction (s := (a, z)) ha
+  have he : P.consumptionFn z a
+      = P.resources (a, z) - P.policyOf P.toExtended.valueFunction (a, z) := rfl
+  rw [he]
+  simpa only [consumptionFnOf, consumption] using tendsto_const_nhds.sub hp
+
+/-- **Concavity passes to the fixed point.** If the consumption functions of the iterates from `0`
+are concave, so is the consumption function: the iterates converge uniformly to the value
+function, optimal actions survive a uniform limit, so consumption converges pointwise, and a
+pointwise limit of concave functions is concave. -/
+theorem concaveOn_consumptionFn_of_iterates
+    (hcons : ∀ n : ℕ, ∀ z : Z, ConcaveOn ℝ (Icc assetFloor assetCap)
+      (P.consumptionFnOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z)) (z : Z) :
+    ConcaveOn ℝ (Icc assetFloor assetCap) (P.consumptionFn z) := by
+  refine ⟨convex_Icc _ _, fun x hx y hy θ φ hθ hφ hθφ => ?_⟩
+  have hm : θ • x + φ • y ∈ Icc assetFloor assetCap := convex_Icc _ _ hx hy hθ hφ hθφ
+  refine le_of_tendsto_of_tendsto
+    (((P.tendsto_consumptionFnOf_iterate z hx).const_smul θ).add
+      ((P.tendsto_consumptionFnOf_iterate z hy).const_smul φ))
+    (P.tendsto_consumptionFnOf_iterate z hm)
+    (Eventually.of_forall fun n => (hcons n z).2 hx hy hθ hφ hθφ)
+
 /-! ### Carroll and Kimball, reduced to one step -/
 
 /-- **The consumption function of the fixed point is concave whenever the Bellman operator
@@ -370,31 +398,11 @@ theorem concaveOn_consumptionFn_of_preserves
       (∀ z, ConcaveOn ℝ (Icc assetFloor assetCap) (P.consumptionFnOf v z)) →
       ∀ z, ConcaveOn ℝ (Icc assetFloor assetCap) (P.consumptionFnOf (P.toExtended.bellman v) z))
     (z : Z) : ConcaveOn ℝ (Icc assetFloor assetCap) (P.consumptionFn z) := by
-  set T := P.toExtended.bellman with hTdef
-  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap (T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) :=
-    P.concaveSlices_iterate_zero
-  have hcons : ∀ n : ℕ, ∀ z, ConcaveOn ℝ (Icc assetFloor assetCap)
-      (P.consumptionFnOf (T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z) := by
-    intro n
-    induction n with
-    | zero => exact P.concaveOn_consumptionFnOf_zero
-    | succ k ih => rw [Function.iterate_succ_apply']; exact hT _ (hslices k) ih
-  have hlim : Tendsto (fun n => T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) atTop (𝓝 P.toExtended.valueFunction) :=
-    P.toExtended.tendsto_iterate_valueFunction 0
-  have hpt : ∀ a ∈ Icc assetFloor assetCap,
-      Tendsto (fun n => P.consumptionFnOf (T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z a) atTop
-        (𝓝 (P.consumptionFn z a)) := by
-    intro a ha
-    have hp := P.tendsto_policyOf hlim P.concaveSlices_valueFunction (s := (a, z)) ha
-    have he : P.consumptionFn z a
-        = P.resources (a, z) - P.policyOf P.toExtended.valueFunction (a, z) := rfl
-    rw [he]
-    simpa only [consumptionFnOf, consumption] using tendsto_const_nhds.sub hp
-  refine ⟨convex_Icc _ _, fun x hx y hy θ φ hθ hφ hθφ => ?_⟩
-  have hm : θ • x + φ • y ∈ Icc assetFloor assetCap := convex_Icc _ _ hx hy hθ hφ hθφ
-  refine le_of_tendsto_of_tendsto
-    (((hpt x hx).const_smul θ).add ((hpt y hy).const_smul φ)) (hpt _ hm)
-    (Eventually.of_forall fun n => (hcons n z).2 hx hy hθ hφ hθφ)
+  refine P.concaveOn_consumptionFn_of_iterates (fun n => ?_) z
+  induction n with
+  | zero => exact P.concaveOn_consumptionFnOf_zero
+  | succ k ih =>
+    rw [Function.iterate_succ_apply']; exact hT _ (P.concaveSlices_iterate_zero k) ih
 
 /-! ### The endogenous-gridpoint transfer
 

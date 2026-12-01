@@ -515,31 +515,6 @@ theorem norm_iterate_le (n : ℕ) :
 
 /-! ### Carroll and Kimball, assembled along the iteration -/
 
-/-- The limit step, split off from `concaveOn_consumptionFn_of_preserves`: concavity of the
-consumption functions of the iterates passes to the fixed point, because optimal actions survive
-a uniform limit. -/
-theorem concaveOn_consumptionFn_of_iterates
-    (hcons : ∀ n : ℕ, ∀ z : Z, ConcaveOn ℝ (Icc assetFloor assetCap)
-      (P.consumptionFnOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z)) (z : Z) :
-    ConcaveOn ℝ (Icc assetFloor assetCap) (P.consumptionFn z) := by
-  set T := P.toExtended.bellman with hTdef
-  have hlim : Tendsto (fun n => T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) atTop
-      (𝓝 P.toExtended.valueFunction) := P.toExtended.tendsto_iterate_valueFunction 0
-  have hpt : ∀ a ∈ Icc assetFloor assetCap,
-      Tendsto (fun n => P.consumptionFnOf (T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z a) atTop
-        (𝓝 (P.consumptionFn z a)) := by
-    intro a ha
-    have hp := P.tendsto_policyOf hlim P.concaveSlices_valueFunction (s := (a, z)) ha
-    have he : P.consumptionFn z a
-        = P.resources (a, z) - P.policyOf P.toExtended.valueFunction (a, z) := rfl
-    rw [he]
-    simpa only [consumptionFnOf, consumption] using tendsto_const_nhds.sub hp
-  refine ⟨convex_Icc _ _, fun x hx y hy θ φ hθ hφ hθφ => ?_⟩
-  have hm : θ • x + φ • y ∈ Icc assetFloor assetCap := convex_Icc _ _ hx hy hθ hφ hθφ
-  refine le_of_tendsto_of_tendsto
-    (((hpt x hx).const_smul θ).add ((hpt y hy).const_smul φ)) (hpt _ hm)
-    (Eventually.of_forall fun n => (hcons n z).2 hx hy hθ hφ hθφ)
-
 /-- **Carroll and Kimball (1996) for CRRA.** The consumption function is concave.
 
 Everything is now proved except the asset cap: `hslack` says the household never wants to save
