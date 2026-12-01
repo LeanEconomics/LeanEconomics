@@ -41,54 +41,7 @@ namespace KSModel
 
 variable {M : KSModel Z E}
 
-variable (M) in
-/-- **Saving is `θ`-Lipschitz in assets**, along every path and at every label. -/
-def SavingSlope (θ : ℝ) : Prop :=
-  ∀ (z₀ : Z) (K : List Z → ℝ × ℝ) (a b : ↥(Icc (0 : ℝ) M.assetCap)) (l : Label Z E),
-    |M.policy z₀ K (a, l) - M.policy z₀ K (b, l)| ≤ θ * |(a : ℝ) - b|
-
 variable (z₀ : Z)
-
-/-- The pushed-forward test function is Lipschitz in assets, with the constant multiplied by the
-saving slope. -/
-theorem assetLip_expectedNext_of_slope {θ : ℝ} (hθ : M.SavingSlope θ) (K : List Z → ℝ × ℝ)
-    (h : List Z) (z' : Z) {L : ℝ} (hL : 0 ≤ L) {f : M.AState →ᵇ ℝ} (hf : AssetLip L f) :
-    AssetLip (θ * L) (M.expectedNext z₀ K h z' f) := by
-  intro a b i
-  change |∑ e', M.nextProb z₀ h z' e' (a, i) * f (M.nextA z₀ K h e' (a, i))
-      - ∑ e', M.nextProb z₀ h z' e' (b, i) * f (M.nextA z₀ K h e' (b, i))| ≤ _
-  rw [← Finset.sum_sub_distrib]
-  have hpol := hθ z₀ K a b ⟨i.idio, h⟩
-  calc |∑ e', (M.nextProb z₀ h z' e' (a, i) * f (M.nextA z₀ K h e' (a, i))
-          - M.nextProb z₀ h z' e' (b, i) * f (M.nextA z₀ K h e' (b, i)))|
-      ≤ ∑ e', |M.nextProb z₀ h z' e' (a, i) * f (M.nextA z₀ K h e' (a, i))
-          - M.nextProb z₀ h z' e' (b, i) * f (M.nextA z₀ K h e' (b, i))| :=
-        Finset.abs_sum_le_sum_abs _ _
-    _ ≤ ∑ e', M.nextProb z₀ h z' e' (a, i) * (L * (θ * |(a : ℝ) - b|)) := by
-        refine Finset.sum_le_sum fun e' _ => ?_
-        have hp : 0 ≤ M.nextProb z₀ h z' e' (a, i) := M.nextProb_nonneg z₀ h z' e' _
-        have hpe : M.nextProb z₀ h z' e' (b, i) = M.nextProb z₀ h z' e' (a, i) := rfl
-        rw [hpe, ← mul_sub, abs_mul, abs_of_nonneg hp]
-        refine mul_le_mul_of_nonneg_left ?_ hp
-        have hfa := hf (M.clampAssets (M.policy z₀ K ((a, i).1, ⟨(a, i).2.idio, h⟩)))
-          (M.clampAssets (M.policy z₀ K ((b, i).1, ⟨(b, i).2.idio, h⟩))) ⟨e'⟩
-        have hca : ((M.clampAssets (M.policy z₀ K (a, ⟨i.idio, h⟩)) : ↥(Icc (0 : ℝ) M.assetCap))
-            : ℝ) = M.policy z₀ K (a, ⟨i.idio, h⟩) := by
-          rw [M.clampAssets_of_mem (M.policy_mem_Icc z₀ K _)]
-        have hcb : ((M.clampAssets (M.policy z₀ K (b, ⟨i.idio, h⟩)) : ↥(Icc (0 : ℝ) M.assetCap))
-            : ℝ) = M.policy z₀ K (b, ⟨i.idio, h⟩) := by
-          rw [M.clampAssets_of_mem (M.policy_mem_Icc z₀ K _)]
-        change |f (M.clampAssets (M.policy z₀ K (a, ⟨i.idio, h⟩)), ⟨e'⟩)
-            - f (M.clampAssets (M.policy z₀ K (b, ⟨i.idio, h⟩)), ⟨e'⟩)| ≤ _
-        refine (hfa.trans ?_)
-        change L * |((M.clampAssets (M.policy z₀ K (a, ⟨i.idio, h⟩)) : ↥(Icc (0 : ℝ) M.assetCap))
-            : ℝ) - ((M.clampAssets (M.policy z₀ K (b, ⟨i.idio, h⟩)) : ↥(Icc (0 : ℝ) M.assetCap))
-            : ℝ)| ≤ _
-        rw [hca, hcb]
-        exact mul_le_mul_of_nonneg_left hpol hL
-    _ = θ * L * |(a : ℝ) - b| := by
-        rw [← Finset.sum_mul, M.sum_nextProb' z₀ h z' (a, i), one_mul]
-        ring
 
 /-- **Distributions from two roots drift apart by at most the gap from the root distance**, with
 the saving slope `θ`. -/
@@ -100,40 +53,8 @@ theorem integral_nodeDist_sub_le_of_slope {θ : ℝ} (hθ0 : 0 ≤ θ) (hθ : M.
     {d₀ : ℝ} (h0 : DistLE d₀ μ₀ μ₁) :
     ∀ (h : List Z) {L : ℝ}, 0 ≤ L → ∀ {f : M.AState →ᵇ ℝ}, AssetLip L f →
       |∫ x, f x ∂(M.nodeDist z₀ μ₀ K h) - ∫ x, f x ∂(M.nodeDist z₀ μ₁ K' h)|
-        ≤ L * gapFrom θ d₀ P h
-  | [], L, hL, f, hf => h0 L hL f hf
-  | z' :: h, L, hL, f, hf => by
-    have := M.isProbabilityMeasure_nodeDist z₀ μ₀ K h
-    have := M.isProbabilityMeasure_nodeDist z₀ μ₁ K' h
-    have hd : ∫ x, f x ∂(M.nodeDist z₀ μ₀ K (z' :: h))
-        = ∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₀ K h) :=
-      M.integral_pushNode z₀ K h z' _ f
-    have hd' : ∫ x, f x ∂(M.nodeDist z₀ μ₁ K' (z' :: h))
-        = ∫ x, M.expectedNext z₀ K' h z' f x ∂(M.nodeDist z₀ μ₁ K' h) :=
-      M.integral_pushNode z₀ K' h z' _ f
-    rw [hd, hd']
-    have h1 := integral_nodeDist_sub_le_of_slope hθ0 hθ μ₀ μ₁ K K' P hP h0 h (mul_nonneg hθ0 hL)
-      (M.assetLip_expectedNext_of_slope z₀ hθ K h z' hL hf)
-    have h2 : |∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₁ K' h)
-        - ∫ x, M.expectedNext z₀ K' h z' f x ∂(M.nodeDist z₀ μ₁ K' h)| ≤ L * P h := by
-      rw [← integral_sub ((M.expectedNext z₀ K h z' f).integrable _)
-        ((M.expectedNext z₀ K' h z' f).integrable _)]
-      have := norm_integral_le_of_norm_le_const (μ := M.nodeDist z₀ μ₁ K' h)
-        (f := fun x => M.expectedNext z₀ K h z' f x - M.expectedNext z₀ K' h z' f x)
-        (C := L * P h) (Filter.Eventually.of_forall fun x => by
-          rw [Real.norm_eq_abs]
-          exact (M.abs_expectedNext_sub_le z₀ K K' h z' hf x).trans
-            (mul_le_mul_of_nonneg_left (hP h x) hL))
-      rwa [probReal_univ, mul_one, Real.norm_eq_abs] at this
-    calc |∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₀ K h)
-          - ∫ x, M.expectedNext z₀ K' h z' f x ∂(M.nodeDist z₀ μ₁ K' h)|
-        ≤ |∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₀ K h)
-            - ∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₁ K' h)|
-          + |∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₁ K' h)
-            - ∫ x, M.expectedNext z₀ K' h z' f x ∂(M.nodeDist z₀ μ₁ K' h)| :=
-          abs_sub_le _ _ _
-      _ ≤ θ * L * gapFrom θ d₀ P h + L * P h := add_le_add h1 h2
-      _ = L * gapFrom θ d₀ P (z' :: h) := by simp only [gapFrom]; ring
+        ≤ L * gapFrom θ d₀ P h :=
+  M.integral_nodeDist_sub_le_gapFrom z₀ hθ0 hθ μ₀ μ₁ K K' P hP h0
 
 variable (M) in
 /-- **The contraction hypotheses with a saving slope `θ`**: Track A's base hypotheses, a slope
@@ -170,30 +91,8 @@ theorem rate_nonneg (hκ : S.κ < 1) : 0 ≤ S.rate :=
 theorem weighted_gapFrom {c d : ℝ} (hc : 0 ≤ c) (hd : 0 ≤ d) :
     ∀ h : List Z, S.B.lam ^ h.length * gapFrom S.θ d
         (fun h : List Z => c / S.B.lam ^ h.length) h
-      ≤ d + S.B.lam * c / (1 - S.B.lam * S.θ)
-  | [] => by
-    simp only [gapFrom, List.length_nil, pow_zero, one_mul]
-    have := div_nonneg (mul_nonneg S.B.lam_pos.le hc) (sub_nonneg.2 S.lam_slope_lt.le)
-    linarith
-  | z :: h => by
-    have ih := weighted_gapFrom hc hd h
-    set G := S.B.lam * c / (1 - S.B.lam * S.θ)
-    have hG : G * (1 - S.B.lam * S.θ) = S.B.lam * c :=
-      div_mul_cancel₀ _ (ne_of_gt (sub_pos.2 S.lam_slope_lt))
-    have hne : S.B.lam ^ h.length ≠ 0 := (pow_pos S.B.lam_pos _).ne'
-    have e : S.B.lam ^ (z :: h).length * gapFrom S.θ d
-          (fun h : List Z => c / S.B.lam ^ h.length) (z :: h)
-        = S.B.lam * S.θ * (S.B.lam ^ h.length * gapFrom S.θ d
-          (fun h : List Z => c / S.B.lam ^ h.length) h) + S.B.lam * c := by
-      simp only [gapFrom, List.length_cons, pow_succ]
-      field_simp
-    rw [e]
-    have hlr : 0 ≤ S.B.lam * S.θ := mul_nonneg S.B.lam_pos.le S.θ_nonneg
-    have h1 := mul_le_mul_of_nonneg_left ih hlr
-    have h2 : S.B.lam * S.θ * d ≤ d := mul_le_of_le_one_left hd S.lam_slope_lt.le
-    have h3 : S.B.lam * S.θ * (d + G) = S.B.lam * S.θ * d + S.B.lam * S.θ * G := by ring
-    have h4 : S.B.lam * S.θ * G + S.B.lam * c = G := by linarith [hG]
-    linarith
+      ≤ d + S.B.lam * c / (1 - S.B.lam * S.θ) :=
+  weighted_gapFrom_le S.B.lam_pos S.θ_nonneg S.lam_slope_lt hc hd
 
 variable {z : Z} {ν ν' : ProbabilityMeasure M.AState} {d : ℝ}
 
