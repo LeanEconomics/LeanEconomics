@@ -165,6 +165,58 @@ theorem equilibriumRate_unique_of_marginal {rlo rhi α δ : ℝ} (hα0 : 0 < α)
 
 /-! ### CRRA, any risk aversion -/
 
+/-- **The minimal-MPC data at each rate, for CRRA.** A positive minimal MPC, the threshold
+inequality and the Euler corner at every rate of `[rlo, rhi]` give cap slack, a unique stationary
+distribution, and convergence to it from any start: the per-rate hypotheses of the general
+uniqueness theorems. -/
+theorem crra_slack_existsUnique_tendsto_of_minMPC {γ rlo rhi : ℝ} (hγ0 : 0 < γ)
+    (hu : P.u = crraUtility γ) (hunb : P.Unbounded) (hβ : 0 < (P.discount : ℝ))
+    (hβR : (P.discount : ℝ) * (1 + rhi) < 1)
+    (hκ : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, 0 < (P.withRate r hrr).minMPC γ)
+    (hthr : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
+      (1 - (P.withRate r hrr).minMPC γ) * (P.maxIncome + (1 + r) * assetCap) < assetCap)
+    (hmono : P.MonotoneTransitions) {z₀ : Z} (hz₀ : ∀ z : Z, P.income z₀ ≤ P.income z)
+    (hreach : ∀ z, 0 < P.transitionMatrix z z₀) {a₀ : ℝ} (ha₀ : 0 < a₀) (hle : a₀ ≤ assetCap)
+    (hcorn : ∀ r ∈ Icc rlo rhi, (P.discount : ℝ) * (1 + r) * P.minIncome ^ (-γ)
+      < (P.income z₀ + (1 + r) * a₀) ^ (-γ))
+    [MeasurableSpace Z] [BorelSpace Z] :
+    (∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ s : ℝ × Z,
+      s.1 ∈ Icc (0 : ℝ) assetCap → (P.withRate r hrr).policy s < assetCap) ∧
+    (∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
+      ∃! μ : ProbabilityMeasure P.State, (P.withRate r hrr).IsStationary μ) ∧
+    (∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ μ₀ μ : ProbabilityMeasure P.State,
+      (P.withRate r hrr).IsStationary μ →
+        Tendsto (fun m => (P.withRate r hrr).pushProb^[m] μ₀) atTop (𝓝 μ)) := by
+  have hβR' : ∀ r ∈ Icc rlo rhi, (P.discount : ℝ) * (1 + r) < 1 := fun r hr => by
+    nlinarith [hr.2, hβ]
+  have hpcAll : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
+      (P.withRate r hrr).PositiveConsumptionAll :=
+    fun r _ hrr => (P.withRate r hrr).positiveConsumptionAll_of_unbounded hunb
+  have hposIt : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ n : ℕ, ∀ z : Z,
+      ∀ a ∈ Icc (0 : ℝ) assetCap, 0 < (P.withRate r hrr).consumptionFnOf
+        (((P.withRate r hrr).toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z a :=
+    fun r hr hrr n z a ha =>
+      hpcAll r hr hrr _ ((P.withRate r hrr).concaveSlices_iterate_zero n) z a ha
+  have hthr' : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, (1 - (P.withRate r hrr).minMPC γ)
+      * ((P.withRate r hrr).maxIncome + (1 + (P.withRate r hrr).interest) * assetCap)
+      < assetCap := fun r hr hrr => hthr r hr hrr
+  have hβRw : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
+      ((P.withRate r hrr).discount : ℝ) * (1 + (P.withRate r hrr).interest) < 1 :=
+    fun r hr _ => hβR' r hr
+  refine ⟨fun r hr hrr s hs => ?_, fun r hr hrr => ?_, fun r hr hrr μ₀ μ hμ => ?_⟩
+  · -- cap slack from the minimal MPC
+    obtain ⟨a, z⟩ := s
+    exact (P.withRate r hrr).crra_policy_lt_cap_of_minMPC hγ0 hu rfl (hκ r hr hrr) hβ
+      (hβRw r hr hrr) (hposIt r hr hrr) (hthr' r hr hrr) hs z
+  · -- a unique stationary distribution at each rate
+    exact (P.withRate r hrr).crra_existsUnique_isStationary_of_euler_corner_monotone hγ0 hu rfl
+      (hκ r hr hrr) hβ (hβRw r hr hrr) (P.monotoneTransitions_withRate hmono hrr)
+      (hpcAll r hr hrr) (hthr' r hr hrr) hz₀ hreach ha₀ hle (hcorn r hr)
+  · -- reached from any start
+    exact (P.withRate r hrr).crra_tendsto_pushProb_of_euler_corner_monotone hγ0 hu rfl
+      (hκ r hr hrr) hβ (hβRw r hr hrr) (P.monotoneTransitions_withRate hmono hrr)
+      (hpcAll r hr hrr) (hthr' r hr hrr) hz₀ hreach ha₀ hle (hcorn r hr) μ₀ hμ
+
 /-- **CRRA with any `γ > 0`: the equilibrium rate is unique on `[rlo, rhi]` under the
 elasticity condition** `R c₁^{-γ} ≤ R' c₂^{-γ}`, with the Doeblin data supplied by the
 minimal-MPC chain at each rate: a positive minimal MPC, cap slack, the Euler corner. The
@@ -192,43 +244,13 @@ theorem crra_equilibriumRate_unique_of_marginal {γ rlo rhi α δ : ℝ} (hγ0 :
     (hμ₁ : (P.withRate r₁ hrr₁).IsStationary μ₁) (hμ₂ : (P.withRate r₂ hrr₂).IsStationary μ₂)
     (he₁ : P.aggregateCapital μ₁ = normalisedDemand α δ r₁)
     (he₂ : P.aggregateCapital μ₂ = normalisedDemand α δ r₂) : r₁ = r₂ := by
-  classical
-  -- per-rate facts
-  have hβR' : ∀ r ∈ Icc rlo rhi, (P.discount : ℝ) * (1 + r) < 1 := fun r hr => by
-    nlinarith [hr.2, hβ]
-  have hpcAll : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
-      (P.withRate r hrr).PositiveConsumptionAll :=
-    fun r _ hrr => (P.withRate r hrr).positiveConsumptionAll_of_unbounded hunb
-  have hposIt : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ n : ℕ, ∀ z : Z,
-      ∀ a ∈ Icc (0 : ℝ) assetCap, 0 < (P.withRate r hrr).consumptionFnOf
-        (((P.withRate r hrr).toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z a :=
-    fun r hr hrr n z a ha =>
-      hpcAll r hr hrr _ ((P.withRate r hrr).concaveSlices_iterate_zero n) z a ha
-  have hthr' : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, (1 - (P.withRate r hrr).minMPC γ)
-      * ((P.withRate r hrr).maxIncome + (1 + (P.withRate r hrr).interest) * assetCap)
-      < assetCap := fun r hr hrr => hthr r hr hrr
-  have hβRw : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
-      ((P.withRate r hrr).discount : ℝ) * (1 + (P.withRate r hrr).interest) < 1 :=
-    fun r hr _ => hβR' r hr
-  refine P.equilibriumRate_unique_of_marginal hα0 hα1 hδ hrlo hlohi
+  obtain ⟨hslack, huniq, htend⟩ := P.crra_slack_existsUnique_tendsto_of_minMPC hγ0 hu hunb hβ hβR
+    hκ hthr hmono hz₀ hreach ha₀ hle hcorn
+  exact P.equilibriumRate_unique_of_marginal hα0 hα1 hδ hrlo hlohi
     (du := fun c => c ^ (-γ)) (fun c hc => by rw [hu]; exact hasDerivAt_crraUtility γ hc)
     (fun x hx y _ hxy => Real.rpow_lt_rpow_of_neg hx hxy (by linarith))
     (fun r _ hrr => (P.withRate r hrr).positiveConsumption_of_unbounded hunb)
-    (fun r hr hrr s hs => ?_) helas ?_ ?_ h₁ h₂ hrr₁ hrr₂ hμ₁ hμ₂ he₁ he₂
-  · -- cap slack from the minimal MPC
-    obtain ⟨a, z⟩ := s
-    exact (P.withRate r hrr).crra_policy_lt_cap_of_minMPC hγ0 hu rfl (hκ r hr hrr) hβ
-      (hβRw r hr hrr) (hposIt r hr hrr) (hthr' r hr hrr) hs z
-  · -- a unique stationary distribution at each rate
-    intro r hr hrr
-    exact (P.withRate r hrr).crra_existsUnique_isStationary_of_euler_corner_monotone hγ0 hu rfl
-      (hκ r hr hrr) hβ (hβRw r hr hrr) (P.monotoneTransitions_withRate hmono hrr)
-      (hpcAll r hr hrr) (hthr' r hr hrr) hz₀ hreach ha₀ hle (hcorn r hr)
-  · -- reached from any start
-    intro r hr hrr μ₀ μ hμ
-    exact (P.withRate r hrr).crra_tendsto_pushProb_of_euler_corner_monotone hγ0 hu rfl
-      (hκ r hr hrr) hβ (hβRw r hr hrr) (P.monotoneTransitions_withRate hmono hrr)
-      (hpcAll r hr hrr) (hthr' r hr hrr) hz₀ hreach ha₀ hle (hcorn r hr) μ₀ hμ
+    hslack helas huniq htend h₁ h₂ hrr₁ hrr₂ hμ₁ hμ₂ he₁ he₂
 
 end IncomeFluctuation
 

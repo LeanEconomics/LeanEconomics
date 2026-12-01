@@ -495,40 +495,14 @@ theorem crra_equilibriumRate_unique_of_slack_on {γ rlo rhi ā α δ : ℝ} (hγ
     (hμ₁ : (P.withRate r₁ hrr₁).IsStationary μ₁) (hμ₂ : (P.withRate r₂ hrr₂).IsStationary μ₂)
     (he₁ : P.aggregateCapital μ₁ = normalisedDemand α δ r₁)
     (he₂ : P.aggregateCapital μ₂ = normalisedDemand α δ r₂) : r₁ = r₂ := by
-  classical
-  have hβR' : ∀ r ∈ Icc rlo rhi, (P.discount : ℝ) * (1 + r) < 1 := fun r hr => by
-    nlinarith [hr.2, hβ]
-  have hpcAll : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
-      (P.withRate r hrr).PositiveConsumptionAll :=
-    fun r _ hrr => (P.withRate r hrr).positiveConsumptionAll_of_unbounded hunb
-  have hposIt : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ n : ℕ, ∀ z : Z,
-      ∀ a ∈ Icc (0 : ℝ) assetCap, 0 < (P.withRate r hrr).consumptionFnOf
-        (((P.withRate r hrr).toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z a :=
-    fun r hr hrr n z a ha =>
-      hpcAll r hr hrr _ ((P.withRate r hrr).concaveSlices_iterate_zero n) z a ha
-  have hthr' : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, (1 - (P.withRate r hrr).minMPC γ)
-      * ((P.withRate r hrr).maxIncome + (1 + (P.withRate r hrr).interest) * assetCap)
-      < assetCap := fun r hr hrr => hthr r hr hrr
-  have hβRw : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
-      ((P.withRate r hrr).discount : ℝ) * (1 + (P.withRate r hrr).interest) < 1 :=
-    fun r hr _ => hβR' r hr
-  refine P.equilibriumRate_unique_of_slack_on hα0 hα1 hδ hrlo hlohi hā
+  obtain ⟨hslack, huniq, htend⟩ := P.crra_slack_existsUnique_tendsto_of_minMPC hγ0 hu hunb hβ hβR
+    hκ hthr hmono hz₀ hreach ha₀ hle hcorn
+  exact P.equilibriumRate_unique_of_slack_on hα0 hα1 hδ hrlo hlohi hā
     (du := fun c => c ^ (-γ)) (fun c hc => by rw [hu]; exact hasDerivAt_crraUtility γ hc)
     (fun x hx y _ hxy => Real.rpow_lt_rpow_of_neg hx hxy (by linarith))
     (fun c hc => Real.rpow_pos_of_pos hc _)
     (fun r _ hrr => (P.withRate r hrr).positiveConsumption_of_unbounded hunb)
-    (fun r hr hrr s hs => ?_) hinv helas ?_ ?_ h₁ h₂ hrr₁ hrr₂ hμ₁ hμ₂ he₁ he₂
-  · obtain ⟨a, z⟩ := s
-    exact (P.withRate r hrr).crra_policy_lt_cap_of_minMPC hγ0 hu rfl (hκ r hr hrr) hβ
-      (hβRw r hr hrr) (hposIt r hr hrr) (hthr' r hr hrr) hs z
-  · intro r hr hrr
-    exact (P.withRate r hrr).crra_existsUnique_isStationary_of_euler_corner_monotone hγ0 hu rfl
-      (hκ r hr hrr) hβ (hβRw r hr hrr) (P.monotoneTransitions_withRate hmono hrr)
-      (hpcAll r hr hrr) (hthr' r hr hrr) hz₀ hreach ha₀ hle (hcorn r hr)
-  · intro r hr hrr μ₀ μ hμ
-    exact (P.withRate r hrr).crra_tendsto_pushProb_of_euler_corner_monotone hγ0 hu rfl
-      (hκ r hr hrr) hβ (hβRw r hr hrr) (P.monotoneTransitions_withRate hmono hrr)
-      (hpcAll r hr hrr) (hthr' r hr hrr) hz₀ hreach ha₀ hle (hcorn r hr) μ₀ hμ
+    hslack hinv helas huniq htend h₁ h₂ hrr₁ hrr₂ hμ₁ hμ₂ he₁ he₂
 
 end ZeroFloor
 
