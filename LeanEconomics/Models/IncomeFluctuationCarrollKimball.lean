@@ -125,6 +125,15 @@ theorem concaveSlices_bellman {v : (ℝ × Z) →ᵇ ℝ} (hv : ConcaveSlices as
     ConcaveSlices assetFloor assetCap (P.toExtended.bellman v) :=
   fun z => P.concaveOn_bellman v hv z
 
+/-- Every iterate from `0` has concave slices. -/
+theorem concaveSlices_iterate_zero (n : ℕ) :
+    ConcaveSlices assetFloor assetCap ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
+  induction n with
+  | zero => exact concaveSlices_zero
+  | succ k ih =>
+    rw [Function.iterate_succ_apply']
+    exact P.concaveSlices_bellman ih
+
 theorem concaveSlices_valueFunction :
     ConcaveSlices assetFloor assetCap P.toExtended.valueFunction :=
   P.concaveOn_valueFunction
@@ -362,11 +371,8 @@ theorem concaveOn_consumptionFn_of_preserves
       ∀ z, ConcaveOn ℝ (Icc assetFloor assetCap) (P.consumptionFnOf (P.toExtended.bellman v) z))
     (z : Z) : ConcaveOn ℝ (Icc assetFloor assetCap) (P.consumptionFn z) := by
   set T := P.toExtended.bellman with hTdef
-  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap (T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih => rw [Function.iterate_succ_apply']; exact P.concaveSlices_bellman ih
+  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap (T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) :=
+    P.concaveSlices_iterate_zero
   have hcons : ∀ n : ℕ, ∀ z, ConcaveOn ℝ (Icc assetFloor assetCap)
       (P.consumptionFnOf (T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z) := by
     intro n

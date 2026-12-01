@@ -226,14 +226,7 @@ theorem policy_le_of_morePatient (h : P.MorePatientThan Q) {du : ℝ → ℝ}
       Q.policyOf ((Q.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) (x, z) < assetCap)
     {a : ℝ} (ha : a ∈ Icc (0 : ℝ) assetCap) (z : Z) :
     P.policy (a, z) ≤ Q.policy (a, z) := by
-  have hslices : ∀ (R : IncomeFluctuation Z 0 assetCap) (n : ℕ),
-      ConcaveSlices (0 : ℝ) assetCap ((R.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro R n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih =>
-      rw [Function.iterate_succ_apply']
-      exact R.concaveSlices_bellman ih
+  have hslices (R : IncomeFluctuation Z 0 assetCap) := R.concaveSlices_iterate_zero
   -- the induction
   have hstep : ∀ n : ℕ, DiscIncDiffSlices P Q
       ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ))

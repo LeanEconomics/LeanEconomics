@@ -552,12 +552,9 @@ theorem concaveOn_consumptionFnOf_iterates_of_crra {γ : ℝ} (hpc : P.PositiveC
       P.policyOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) (a, z) < assetCap) :
     ∀ n : ℕ, ∀ z : Z, ConcaveOn ℝ (Icc assetFloor assetCap)
       (P.consumptionFnOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z) := by
-  set T := P.toExtended.bellman with hTdef
-  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap (T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih => rw [Function.iterate_succ_apply']; exact P.concaveSlices_bellman ih
+  set T := P.toExtended.bellman
+  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap (T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) :=
+    P.concaveSlices_iterate_zero
   · intro n
     induction n with
     | zero => exact P.concaveOn_consumptionFnOf_zero
@@ -601,12 +598,7 @@ theorem concaveOn_consumptionFn_of_marginal {γ m : ℝ} (hpc : P.PositiveConsum
         * (max |P.toExtended.rewardMin| |P.toExtended.rewardMax| / (1 - P.discount)) / m
       < assetCap)
     (z : Z) : ConcaveOn ℝ (Icc assetFloor assetCap) (P.consumptionFn z) := by
-  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap
-      ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih => rw [Function.iterate_succ_apply']; exact P.concaveSlices_bellman ih
+  have hslices := P.concaveSlices_iterate_zero
   refine P.concaveOn_consumptionFn_of_crra hpc hγ0 hβ hu (fun n a ha z' => ?_) z
   have hb := P.policyOf_le_of_marginal_bound (hslices n) hm hmarg ha z'
   have hn := P.norm_iterate_le n
@@ -875,12 +867,7 @@ theorem concaveOn_consumptionFn_of_oscSpread {γ θ : ℝ} (hγ0 : 0 < γ) (hγ1
     refine P.positiveConsumptionAll_of_marginalInada ?_
     rw [hb, hu]
     exact marginalInadaOn_Ici_crraUtility hγ0 hγ1
-  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap
-      ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih => rw [Function.iterate_succ_apply']; exact P.concaveSlices_bellman ih
+  have hslices := P.concaveSlices_iterate_zero
   exact P.concaveOn_consumptionFn_of_iterates
     (P.concaveOn_consumptionFnOf_iterates_of_crra hpc hγ0 hβ hu
       (fun n a ha z' => P.crra_policyOf_lt_assetCap hγ0 hγ1 hθ0 hθ1 hu hpc (hslices n)

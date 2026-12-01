@@ -225,14 +225,7 @@ theorem incDiffAcrossStates_valueFunction (hmono : P.MonotoneTransitions) {du : 
     (hslack : ∀ n : ℕ, ∀ x ∈ Icc assetFloor assetCap, ∀ z : Z,
       P.policyOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) (x, z) < assetCap) :
     P.IncDiffAcrossStates P.toExtended.valueFunction := by
-  have hslices : ∀ n : ℕ,
-      ConcaveSlices assetFloor assetCap ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih =>
-      rw [Function.iterate_succ_apply']
-      exact P.concaveSlices_bellman ih
+  have hslices := P.concaveSlices_iterate_zero
   have hstep : ∀ n : ℕ, P.IncDiffAcrossStates ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
     intro n
     induction n with

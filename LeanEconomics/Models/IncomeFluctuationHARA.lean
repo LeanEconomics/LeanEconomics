@@ -481,14 +481,7 @@ theorem concaveOn_consumptionFnOf_iterates_of_hara {γ η : ℝ} (hγ : 0 < γ) 
       P.policyOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) (a, z) < P.maxSaving (a, z)) :
     ∀ n : ℕ, ∀ z : Z, ConcaveOn ℝ (Icc assetFloor assetCap)
       (P.consumptionFnOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z) := by
-  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap
-      ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih =>
-      rw [Function.iterate_succ_apply']
-      exact P.concaveSlices_bellman ih
+  have hslices := P.concaveSlices_iterate_zero
   intro n
   induction n with
   | zero => exact P.concaveOn_consumptionFnOf_zero
@@ -521,14 +514,7 @@ theorem concaveOn_consumptionFn_of_hara {γ η δ : ℝ} (hγ0 : 0 < γ) (hγ1 :
         * (max |P.toExtended.rewardMin| |P.toExtended.rewardMax| / (1 - P.discount))
         / (η + P.maxConsumption) ^ (-γ) < assetCap)
     (z : Z) : ConcaveOn ℝ (Icc assetFloor assetCap) (P.consumptionFn z) := by
-  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap
-      ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih =>
-      rw [Function.iterate_succ_apply']
-      exact P.concaveSlices_bellman ih
+  have hslices := P.concaveSlices_iterate_zero
   have hM : MarginalBoundOn P.dom P.u ((η + δ) ^ (-γ)) := by
     rw [hb, hu]
     exact marginalBoundOn_haraUtility hγ0 hγ1 hη hδ
