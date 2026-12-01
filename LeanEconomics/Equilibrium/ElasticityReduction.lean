@@ -25,7 +25,8 @@ the lower-rate household has room above the floor, so `u'(c₁(a, z)) ≤ βR₁
 it consumes strictly less today, so `u'(c₂(a, z)) < u'(c₁(a, z))`; and consumption rises with
 assets, so `u'(c₂(a'₁, ·)) ≤ u'(c₂(a'₂, ·))`. Chaining these,
 `R₂ E u'(c₂(a'₁, ·)) < R₁ E u'(c₁(a'₁, ·))`, which the elasticity condition at `b = a'₁` forbids
-(`policy_le_policy_withRate_of_marginal`).
+(`policy_le_policy_withRate_of_marginal`). The chain is proved once, for any borrowing limit, as
+`euler_chain_absurd_of_le` in `DebtorRate`.
 
 For `γ ≤ 1` the condition is what the rescaling argument of `policy_mono_withRate_hara`
 delivers. For `γ > 1` it is a genuine restriction: it says the income effect of the rate on
