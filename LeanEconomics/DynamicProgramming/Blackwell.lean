@@ -66,6 +66,17 @@ namespace LeanEconomics
 
 open BoundedContinuousFunction
 
+/-- A weighted average of numbers bounded in absolute value by `C` is bounded by `C`: the
+weights are nonnegative and sum to one. -/
+theorem abs_sum_mul_le_of_sum_eq_one {ι : Type*} [Fintype ι] {w x : ι → ℝ} {C : ℝ}
+    (hw : ∀ i, 0 ≤ w i) (hsum : ∑ i, w i = 1) (hx : ∀ i, |x i| ≤ C) :
+    |∑ i, w i * x i| ≤ C := by
+  calc |∑ i, w i * x i| ≤ ∑ i, |w i * x i| := Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ i, w i * C := Finset.sum_le_sum fun i _ => by
+        rw [abs_mul, abs_of_nonneg (hw i)]
+        exact mul_le_mul_of_nonneg_left (hx i) (hw i)
+    _ = C := by rw [← Finset.sum_mul, hsum, one_mul]
+
 variable {S : Type*} [TopologicalSpace S]
 
 /-- **Blackwell's sufficient conditions** for an operator on bounded continuous functions

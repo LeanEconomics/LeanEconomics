@@ -101,16 +101,9 @@ theorem continuous_uncurry_objectiveE (v : S →ᵇ ℝ) : Continuous ↿(D.obje
     (h1.continuousAt.prodMk h2.continuousAt)
 
 /-- An average of values of `v` is no larger than the size of `v`. -/
-theorem abs_expect_le (v : S →ᵇ ℝ) (p : S × A) : |D.expect v p| ≤ ‖v‖ := by
-  calc |D.expect v p| ≤ ∑ z, |D.prob z p * v (D.transition z p)| :=
-        Finset.abs_sum_le_sum_abs _ _
-    _ = ∑ z, D.prob z p * |v (D.transition z p)| := by
-        refine Finset.sum_congr rfl fun z _ => ?_
-        rw [abs_mul, abs_of_nonneg (D.prob_nonneg z p)]
-    _ ≤ ∑ z, D.prob z p * ‖v‖ := by
-        refine Finset.sum_le_sum fun z _ => mul_le_mul_of_nonneg_left ?_ (D.prob_nonneg z p)
-        simpa [Real.norm_eq_abs] using v.norm_coe_le_norm (D.transition z p)
-    _ = ‖v‖ := by rw [← Finset.sum_mul, D.prob_sum, one_mul]
+theorem abs_expect_le (v : S →ᵇ ℝ) (p : S × A) : |D.expect v p| ≤ ‖v‖ :=
+  abs_sum_mul_le_of_sum_eq_one (fun z => D.prob_nonneg z p) (D.prob_sum p) fun z => by
+    simpa [Real.norm_eq_abs] using v.norm_coe_le_norm (D.transition z p)
 
 theorem maxE_le (v : S →ᵇ ℝ) (s : S) : D.maxE v s ≤ ((D.hiBound v : ℝ) : EReal) := by
   refine maxValueE_le fun a ha => ?_
