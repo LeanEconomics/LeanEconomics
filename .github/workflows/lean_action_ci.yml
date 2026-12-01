@@ -18,4 +18,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: leanprover/lean-action@v1
+      # doc-gen4 regenerates the Lean and Mathlib docs whenever the docs cache misses,
+      # and its parallel processes exceed the runner's 16 GB of RAM (error code 12).
+      - name: Add swap for doc-gen4
+        run: |
+          # Put the swap file on whichever of /mnt and / has more free space.
+          dir=$(df --output=avail,target / /mnt 2>/dev/null | tail -n +2 | sort -rn | head -1 | awk '{print $2}')
+          sudo fallocate -l 16G "$dir/docgen.swap"
+          sudo chmod 600 "$dir/docgen.swap"
+          sudo mkswap "$dir/docgen.swap"
+          sudo swapon "$dir/docgen.swap"
+          df -h / /mnt || true
+          free -h
       - uses: leanprover-community/docgen-action@v1
+        with:
+          # Branch pushes build the docs, so they test this step, but only main deploys.
+          deploy: ${{ github.ref == 'refs/heads/main' }}
