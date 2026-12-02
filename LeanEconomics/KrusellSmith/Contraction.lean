@@ -50,10 +50,6 @@ theorem cashScale_nonneg (M : KSModel Z E) : 0 ≤ M.cashScale :=
   add_nonneg (add_nonneg M.assetCap_pos.le M.borrowLimit_nonneg)
     (Finset.sum_nonneg fun e _ => M.efficiency_nonneg e)
 
-theorem returnBound_nonneg [Nonempty Z] (M : KSModel Z E) : 0 ≤ M.returnBound :=
-  (M.grossReturn_nonneg (Classical.arbitrary Z) 0 0).trans
-    (M.grossReturn_le (Classical.arbitrary Z) 0 0)
-
 /-- **The hypotheses of the marginal-utility and policy-gap bounds**: everything in the
 contraction argument except the condition `λ R̄ < 1` on the saving slope. -/
 structure ContractionBase (M : KSModel Z E) where
@@ -389,25 +385,9 @@ omit [Nonempty Z] in
 theorem weighted_gapPath [Nonempty Z] {c : ℝ} (hc : 0 ≤ c) :
     ∀ h : List Z, H.lam ^ h.length * KSModel.gapPath M.returnBound
         (fun h : List Z => c / H.lam ^ h.length) h
-      ≤ H.lam * c / (1 - H.lam * M.returnBound)
-  | [] => by
-    simp only [KSModel.gapPath, mul_zero]
-    exact div_nonneg (mul_nonneg H.lam_pos.le hc) (sub_nonneg.2 H.lam_return_lt.le)
-  | z :: h => by
-    have ih := weighted_gapPath hc h
-    set G := H.lam * c / (1 - H.lam * M.returnBound)
-    have hG : G * (1 - H.lam * M.returnBound) = H.lam * c :=
-      div_mul_cancel₀ _ (ne_of_gt (sub_pos.2 H.lam_return_lt))
-    have hne : H.lam ^ h.length ≠ 0 := (pow_pos H.lam_pos _).ne'
-    have e : H.lam ^ (z :: h).length * KSModel.gapPath M.returnBound
-          (fun h : List Z => c / H.lam ^ h.length) (z :: h)
-        = H.lam * M.returnBound * (H.lam ^ h.length * KSModel.gapPath M.returnBound
-          (fun h : List Z => c / H.lam ^ h.length) h) + H.lam * c := by
-      simp only [KSModel.gapPath, List.length_cons, pow_succ]
-      field_simp
-    rw [e]
-    have := mul_le_mul_of_nonneg_left ih (mul_nonneg H.lam_pos.le M.returnBound_nonneg)
-    linarith
+      ≤ H.lam * c / (1 - H.lam * M.returnBound) := fun h => by
+  have := weighted_gapFrom_le H.lam_pos M.returnBound_nonneg H.lam_return_lt hc le_rfl h
+  rwa [← gapPath_eq_gapFrom, zero_add] at this
 
 /-! ### The equilibrium map is a contraction -/
 

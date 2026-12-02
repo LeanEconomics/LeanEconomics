@@ -213,11 +213,6 @@ theorem DistLE.eq_of_zero {ν ν' : Measure M.AState} [IsFiniteMeasure ν] [IsFi
 
 /-! ### Distributions down the tree from two roots -/
 
-/-- The distribution gap down the tree from a gap `d₀` at the root. -/
-def gapFrom (θ d₀ : ℝ) (P : List Z → ℝ) : List Z → ℝ
-  | [] => d₀
-  | _ :: h => θ * gapFrom θ d₀ P h + P h
-
 variable (z₀ : Z)
 
 /-- **Distributions from two roots drift apart by at most the gap from the root distance.** -/
@@ -228,44 +223,10 @@ theorem integral_nodeDist_sub_le_of_distLE (μ₀ μ₁ : Measure M.AState) [IsP
     {d₀ : ℝ} (h0 : DistLE d₀ μ₀ μ₁) :
     ∀ (h : List Z) {L : ℝ}, 0 ≤ L → ∀ {f : M.AState →ᵇ ℝ}, AssetLip L f →
       |∫ x, f x ∂(M.nodeDist z₀ μ₀ K h) - ∫ x, f x ∂(M.nodeDist z₀ μ₁ K' h)|
-        ≤ L * gapFrom M.returnBound d₀ P h
-  | [], L, hL, f, hf => h0 L hL f hf
-  | z' :: h, L, hL, f, hf => by
-    have := M.isProbabilityMeasure_nodeDist z₀ μ₀ K h
-    have := M.isProbabilityMeasure_nodeDist z₀ μ₁ K' h
-    have hR0 : 0 ≤ M.returnBound :=
-      (M.grossReturn_nonneg z₀ 0 0).trans (M.grossReturn_le z₀ 0 0)
-    have hd : ∫ x, f x ∂(M.nodeDist z₀ μ₀ K (z' :: h))
-        = ∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₀ K h) :=
-      M.integral_pushNode z₀ K h z' _ f
-    have hd' : ∫ x, f x ∂(M.nodeDist z₀ μ₁ K' (z' :: h))
-        = ∫ x, M.expectedNext z₀ K' h z' f x ∂(M.nodeDist z₀ μ₁ K' h) :=
-      M.integral_pushNode z₀ K' h z' _ f
-    rw [hd, hd']
-    -- same integrand, different distributions
-    have h1 := integral_nodeDist_sub_le_of_distLE μ₀ μ₁ K K' P hP h0 h (mul_nonneg hR0 hL)
-      (M.assetLip_expectedNext z₀ K h z' hL hf)
-    -- same distribution, different integrands
-    have h2 : |∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₁ K' h)
-        - ∫ x, M.expectedNext z₀ K' h z' f x ∂(M.nodeDist z₀ μ₁ K' h)| ≤ L * P h := by
-      rw [← integral_sub ((M.expectedNext z₀ K h z' f).integrable _)
-        ((M.expectedNext z₀ K' h z' f).integrable _)]
-      have := norm_integral_le_of_norm_le_const (μ := M.nodeDist z₀ μ₁ K' h)
-        (f := fun x => M.expectedNext z₀ K h z' f x - M.expectedNext z₀ K' h z' f x)
-        (C := L * P h) (Filter.Eventually.of_forall fun x => by
-          rw [Real.norm_eq_abs]
-          exact (M.abs_expectedNext_sub_le z₀ K K' h z' hf x).trans
-            (mul_le_mul_of_nonneg_left (hP h x) hL))
-      rwa [probReal_univ, mul_one, Real.norm_eq_abs] at this
-    calc |∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₀ K h)
-          - ∫ x, M.expectedNext z₀ K' h z' f x ∂(M.nodeDist z₀ μ₁ K' h)|
-        ≤ |∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₀ K h)
-            - ∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₁ K' h)|
-          + |∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₁ K' h)
-            - ∫ x, M.expectedNext z₀ K' h z' f x ∂(M.nodeDist z₀ μ₁ K' h)| :=
-          abs_sub_le _ _ _
-      _ ≤ M.returnBound * L * gapFrom M.returnBound d₀ P h + L * P h := add_le_add h1 h2
-      _ = L * gapFrom M.returnBound d₀ P (z' :: h) := by simp only [gapFrom]; ring
+        ≤ L * gapFrom M.returnBound d₀ P h := by
+  have : Nonempty Z := ⟨z₀⟩
+  exact M.integral_nodeDist_sub_le_gapFrom z₀ M.returnBound_nonneg savingSlope_returnBound
+    μ₀ μ₁ K K' P hP h0
 
 /-! ### The contraction -/
 
@@ -290,32 +251,8 @@ theorem lawRate_nonneg [Nonempty Z] (hκ : H.κ < 1) : 0 ≤ H.lawRate :=
 theorem weighted_gapFrom [Nonempty Z] {c d : ℝ} (hc : 0 ≤ c) (hd : 0 ≤ d) :
     ∀ h : List Z, H.lam ^ h.length * gapFrom M.returnBound d
         (fun h : List Z => c / H.lam ^ h.length) h
-      ≤ d + H.lam * c / (1 - H.lam * M.returnBound)
-  | [] => by
-    simp only [gapFrom, List.length_nil, pow_zero, one_mul]
-    have := div_nonneg (mul_nonneg H.lam_pos.le hc) (sub_nonneg.2 H.lam_return_lt.le)
-    linarith
-  | z :: h => by
-    have ih := weighted_gapFrom hc hd h
-    set G := H.lam * c / (1 - H.lam * M.returnBound)
-    have hG : G * (1 - H.lam * M.returnBound) = H.lam * c :=
-      div_mul_cancel₀ _ (ne_of_gt (sub_pos.2 H.lam_return_lt))
-    have hne : H.lam ^ h.length ≠ 0 := (pow_pos H.lam_pos _).ne'
-    have e : H.lam ^ (z :: h).length * gapFrom M.returnBound d
-          (fun h : List Z => c / H.lam ^ h.length) (z :: h)
-        = H.lam * M.returnBound * (H.lam ^ h.length * gapFrom M.returnBound d
-          (fun h : List Z => c / H.lam ^ h.length) h) + H.lam * c := by
-      simp only [gapFrom, List.length_cons, pow_succ]
-      field_simp
-    rw [e]
-    have hlr : 0 ≤ H.lam * M.returnBound := mul_nonneg H.lam_pos.le M.returnBound_nonneg
-    have h1 := mul_le_mul_of_nonneg_left ih hlr
-    have h2 : H.lam * M.returnBound * d ≤ d :=
-      mul_le_of_le_one_left hd H.lam_return_lt.le
-    have h3 : H.lam * M.returnBound * (d + G) = H.lam * M.returnBound * d
-        + H.lam * M.returnBound * G := by ring
-    have h4 : H.lam * M.returnBound * G + H.lam * c = G := by linarith [hG]
-    linarith
+      ≤ d + H.lam * c / (1 - H.lam * M.returnBound) :=
+  weighted_gapFrom_le H.lam_pos M.returnBound_nonneg H.lam_return_lt hc hd
 
 variable {z : Z} {ν ν' : ProbabilityMeasure M.AState} {d : ℝ}
 

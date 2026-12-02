@@ -19,8 +19,8 @@ the limit slope is `(β (1 − δ))^{1/γ} < 1` whatever `δ`, so the small-shar
 
 (the second is automatic at `δ = 0`, and whenever `γ ≤ 1`).
 
-* `KSInada.min_radius_le_consumptionOf`, `slackOf_iterate_radius`: the consumption floor is
-  slack along the Bellman iterates for any Inada radius (here CRRA's explicit `crraRadius`).
+* `KSInada.slackOf_iterate_radius`: the consumption floor is slack along the Bellman iterates for
+  any Inada radius (here CRRA's explicit `crraRadius`).
 * `CobbDouglas.returnLo`: a positive lower bound on the clamped gross return.
 * `crraSavingSlope`: for CRRA and clamped Cobb–Douglas, **saving is `θ`-Lipschitz in assets** with
   `θ = R̄ (β R̄)^{1/γ} / R̲` along every path, when `(β R̄)^{1/γ} < R̲`.
@@ -46,51 +46,6 @@ namespace KSInada
 
 variable (P : KSInada Z E) {c : ℝ} (hc : 0 < c) (hcy : c ≤ P.incomeFloor) (z₀ : Z)
   (K : List Z → ℝ × ℝ)
-
-/-- **Consumption against any bounded continuation with concave slices is at least
-`min r (incomeFloor / 4)`** for any radius `r` below which marginal utility beats
-`β · slopeConst + 1`. -/
-theorem min_radius_le_consumptionOf {r : ℝ}
-    (hr : ∀ c₁ c₂, c₁ ∈ Ioi 0 → c₁ < c₂ → c₂ ≤ r →
-      (P.discount * P.slopeConst + 1) * (c₂ - c₁) ≤ P.utility c₂ - P.utility c₁)
-    (w : (P.toModel c hc hcy).State →ᵇ ℝ)
-    (hw : ∀ s, |w s| ≤ P.valueBound) (hwc : (P.toModel c hc hcy).ConcaveSlices w)
-    (s : (P.toModel c hc hcy).State) :
-    min r (P.incomeFloor / 4) ≤ (P.toModel c hc hcy).consumptionOf z₀ K w s := by
-  have hMu : (P.toModel c hc hcy).utility = P.utility := rfl
-  have hMd : (P.toModel c hc hcy).discount = P.discount := rfl
-  have hyf := P.incomeFloor_pos
-  have hβ : 0 ≤ P.discount := P.discount_pos.le
-  by_contra hlt
-  rw [not_le] at hlt
-  set fl := min r (P.incomeFloor / 4) with hfl
-  set p := (P.toModel c hc hcy).policyOf z₀ K w s with hpdef
-  set cash := (P.toModel c hc hcy).cash z₀ K s with hcash
-  have hcons : (P.toModel c hc hcy).consumptionOf z₀ K w s = cash - p := rfl
-  rw [hcons] at hlt
-  have hfδ : fl ≤ r := min_le_left _ _
-  have hf4 : fl ≤ P.incomeFloor / 4 := min_le_right _ _
-  have hpm := (P.toModel c hc hcy).policyOf_mem z₀ K w s
-  have hcons' : c ≤ cash - p := le_sub_comm.1 (hpm.2.trans (min_le_right _ _))
-  have hcashy : P.incomeFloor ≤ cash := P.incomeFloor_le_cash hc hcy z₀ K s
-  have hpA : p ≤ P.assetCap := hpm.2.trans (min_le_left _ _)
-  set h := fl - (cash - p) with hh
-  have hh0 : 0 < h := by rw [hh]; linarith
-  have hlow : P.incomeFloor / 2 ≤ p - h := by rw [hh]; linarith
-  have hfeas : p - h ∈ ((P.toModel c hc hcy).household z₀ K).feasible s :=
-    ⟨by linarith, (by linarith : p - h ≤ p).trans hpm.2⟩
-  have hdev := (P.toModel c hc hcy).le_bellman_contOf z₀ K w hfeas
-  have hopt := (P.toModel c hc hcy).bellman_eq_contOf z₀ K w s
-  rw [hopt, hcons] at hdev
-  have hcfl : cash - (p - h) = fl := by rw [hh]; ring
-  rw [hcfl, hMu, hMd] at hdev
-  have hslope := P.contOf_sub_le hc hcy z₀ w hw hwc s hlow (by linarith) hpA
-  rw [show p - (p - h) = h by ring] at hslope
-  have hscaled := mul_le_mul_of_nonneg_left hslope hβ
-  have hmarg := hr _ _ (mem_Ioi.2 (hc.trans_le hcons')) (by linarith) hfδ
-  have he : fl - (cash - p) = h := by rw [hh]
-  rw [he] at hmarg
-  nlinarith [P.slopeConst_nonneg]
 
 /-- **The floor is slack along every Bellman iterate**, when it is below `min r (incomeFloor/4)`
 for an Inada radius `r`. -/
