@@ -13,7 +13,8 @@ Krusell–Smith design only to give two equilibria the same employment marginal 
 That needs much less: the marginals of every sequence-state equilibrium move by the same exogenous
 chain (`IsSeqStateEquilibrium.initMass_cons`), so if every transition probability is at least
 `ε > 0` the gap between two equilibria's marginals shrinks by `1 − |E| ε` each period back, and
-over an infinite past it is zero (`IsSeqStateEquilibrium.initMass_eq_of_minor`). The marginals may
+over an infinite past it is zero (`IsSeqStateEquilibrium.initMass_eq_of_minor`, an instance of
+`marginals_eq_of_minor`). The marginals may
 depend on the whole history.
 
 * **`minor_smallShare_existsUnique_seqStateEquilibrium`**: CRRA, clamped Cobb–Douglas, `δ > 0`,
@@ -39,73 +40,11 @@ every transition probability is at least `ε > 0`. -/
 theorem IsSeqStateEquilibrium.initMass_eq_of_minor (hμ : M.IsSeqStateEquilibrium μ)
     (hμ' : M.IsSeqStateEquilibrium μ') {ε : ℝ} (hε : 0 < ε)
     (hminor : ∀ z z' e e', ε ≤ M.idioProb z z' e e') (ω : History Z) :
-    M.initMass (μ ω : Measure M.AState) = M.initMass (μ' ω : Measure M.AState) := by
-  funext e₀
-  have hE : 0 < (Fintype.card E : ℝ) := Nat.cast_pos.2 (Fintype.card_pos_iff.2 ⟨e₀⟩)
-  set c := 1 - Fintype.card E * ε
-  have hc0 : 0 ≤ c := by
-    have h1 := M.idioProb_sum (ω 0) (ω 0) e₀
-    have h2 : ∑ e' : E, ε ≤ ∑ e', M.idioProb (ω 0) (ω 0) e₀ e' :=
-      Finset.sum_le_sum fun e' _ => hminor _ _ _ _
-    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, h1] at h2
-    simp only [c]
-    linarith
-  have hc1 : c < 1 := by
-    have := mul_pos hE hε
-    simp only [c]
-    linarith
-  have hiter : ∀ (T : ℕ) (ω : History Z),
-      ∑ e, |M.initMass (μ ω : Measure M.AState) e - M.initMass (μ' ω : Measure M.AState) e|
-        ≤ c ^ T * 2 := by
-    intro T
-    induction T with
-    | zero =>
-      intro ω
-      rw [pow_zero, one_mul]
-      calc _ ≤ ∑ e, (M.initMass (μ ω : Measure M.AState) e
-            + M.initMass (μ' ω : Measure M.AState) e) := by
-            refine Finset.sum_le_sum fun e _ => ?_
-            have h1 := M.initMass_nonneg (μ ω : Measure M.AState) e
-            have h2 := M.initMass_nonneg (μ' ω : Measure M.AState) e
-            rw [abs_le]
-            constructor <;> linarith
-        _ = 2 := by
-            rw [Finset.sum_add_distrib, M.sum_initMass, M.sum_initMass]
-            norm_num
-    | succ T ih =>
-      intro ω
-      set d : E → ℝ := fun e =>
-        M.initMass (μ (History.tail ω) : Measure M.AState) e
-          - M.initMass (μ' (History.tail ω) : Measure M.AState) e
-      have hd : ∑ e, d e = 0 := by
-        simp only [d, Finset.sum_sub_distrib, M.sum_initMass, sub_self]
-      have e1 : ∀ e', M.initMass (μ ω : Measure M.AState) e'
-          - M.initMass (μ' ω : Measure M.AState) e'
-          = ∑ e, d e * M.idioProb (ω 1) (ω 0) e e' := by
-        intro e'
-        have h1 := hμ.initMass_cons (History.tail ω) (ω 0) e'
-        have h2 := hμ'.initMass_cons (History.tail ω) (ω 0) e'
-        rw [History.cons_head_tail] at h1 h2
-        rw [h1, h2, ← Finset.sum_sub_distrib]
-        refine Finset.sum_congr rfl fun e _ => ?_
-        simp only [d, sub_mul]
-        rfl
-      have hk := sum_abs_mul_le (fun e e' => hminor (ω 1) (ω 0) e e')
-        (M.idioProb_sum (ω 1) (ω 0)) hd
-      simp_rw [e1]
-      calc _ ≤ c * ∑ e, |d e| := hk
-        _ ≤ c * (c ^ T * 2) := mul_le_mul_of_nonneg_left (ih (History.tail ω)) hc0
-        _ = c ^ (T + 1) * 2 := by ring
-  have hlim : Tendsto (fun T : ℕ => c ^ T * 2) atTop (𝓝 (0 * 2)) :=
-    (tendsto_pow_atTop_nhds_zero_of_lt_one hc0 hc1).mul tendsto_const_nhds
-  rw [zero_mul] at hlim
-  have h0 := ge_of_tendsto' hlim fun T => hiter T ω
-  have hterm : |M.initMass (μ ω : Measure M.AState) e₀ - M.initMass (μ' ω : Measure M.AState) e₀|
-      ≤ 0 :=
-    (Finset.single_le_sum (fun e _ => abs_nonneg
-      (M.initMass (μ ω : Measure M.AState) e - M.initMass (μ' ω : Measure M.AState) e))
-      (Finset.mem_univ e₀)).trans h0
-  exact sub_eq_zero.1 (abs_nonpos_iff.1 hterm)
+    M.initMass (μ ω : Measure M.AState) = M.initMass (μ' ω : Measure M.AState) :=
+  marginals_eq_of_minor (m := fun ω => M.initMass (μ ω : Measure M.AState))
+    (m' := fun ω => M.initMass (μ' ω : Measure M.AState)) M.idioProb_sum hε hminor
+    (fun _ => M.initMass_nonneg _) (fun _ => M.initMass_nonneg _) (fun _ => M.sum_initMass _)
+    (fun _ => M.sum_initMass _) hμ.initMass_eq_sum_tail hμ'.initMass_eq_sum_tail ω
 
 end KSModel
 
