@@ -92,8 +92,8 @@ To check what a theorem depends on:
     #print axioms LeanEconomics.IncomeFluctuation.aiyagari1994_log_equilibriumRate_unique_Ioo
     EOF
 
-API documentation is built by CI and published at
-https://leaneconomics.github.io/LeanEconomics/.
+API documentation is built by CI on each push to `main` and published at
+https://leaneconomics.github.io/LeanEconomics/docs/.
 
 ## Provenance
 
