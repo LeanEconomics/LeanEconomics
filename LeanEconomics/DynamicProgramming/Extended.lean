@@ -189,17 +189,11 @@ theorem le_maxE (v : S →ᵇ ℝ) (s : S) : ((D.loBound v : ℝ) : EReal) ≤ D
         congr 1
     _ ≤ _ := add_le_add h1 h2
 
-theorem maxE_ne_top (v : S →ᵇ ℝ) (s : S) : D.maxE v s ≠ ⊤ := by
-  intro h
-  have hle := D.maxE_le v s
-  rw [h, top_le_iff] at hle
-  exact EReal.coe_ne_top _ hle
+theorem maxE_ne_top (v : S →ᵇ ℝ) (s : S) : D.maxE v s ≠ ⊤ :=
+  ne_top_of_le_ne_top (EReal.coe_ne_top _) (D.maxE_le v s)
 
-theorem maxE_ne_bot (v : S →ᵇ ℝ) (s : S) : D.maxE v s ≠ ⊥ := by
-  intro h
-  have hle := D.le_maxE v s
-  rw [h, le_bot_iff] at hle
-  exact EReal.coe_ne_bot _ hle
+theorem maxE_ne_bot (v : S →ᵇ ℝ) (s : S) : D.maxE v s ≠ ⊥ :=
+  ne_bot_of_le_ne_bot (EReal.coe_ne_bot _) (D.le_maxE v s)
 
 /-- The Bellman operator as a bare real-valued function. -/
 noncomputable def bellmanFn (v : S →ᵇ ℝ) (s : S) : ℝ := (D.maxE v s).toReal
@@ -230,14 +224,8 @@ theorem bellmanFn_bounds (v : S →ᵇ ℝ) (s : S) :
     exact this
 
 theorem abs_bellmanFn_le (v : S →ᵇ ℝ) (s : S) :
-    |D.bellmanFn v s| ≤ max |D.loBound v| |D.hiBound v| := by
-  obtain ⟨h1, h2⟩ := D.bellmanFn_bounds v s
-  rw [abs_le]
-  constructor
-  · have : -|D.loBound v| ≤ D.loBound v := neg_abs_le _
-    have h3 : -(max |D.loBound v| |D.hiBound v|) ≤ -|D.loBound v| := neg_le_neg (le_max_left _ _)
-    linarith
-  · exact h2.trans ((le_abs_self _).trans (le_max_right _ _))
+    |D.bellmanFn v s| ≤ max |D.loBound v| |D.hiBound v| :=
+  abs_le_max_abs_abs (D.bellmanFn_bounds v s).1 (D.bellmanFn_bounds v s).2
 
 theorem continuous_bellmanFn (v : S →ᵇ ℝ) : Continuous (D.bellmanFn v) := by
   have hcont : Continuous (D.maxE v) :=
@@ -342,9 +330,8 @@ theorem exists_optimal_policy (s : S) :
       = D.reward (s, a) + ((D.discount * D.valueFunction (D.transition (s, a)) : ℝ) : EReal) := by
   obtain ⟨a, ha, heq⟩ := D.exists_optimal_action D.valueFunction s
   refine ⟨a, ha, ?_⟩
-  have hfix : D.bellmanFn D.valueFunction s = D.valueFunction s := by
-    conv_rhs => rw [← D.bellman_valueFunction]
-    rfl
+  have hfix : D.bellmanFn D.valueFunction s = D.valueFunction s :=
+    DFunLike.congr_fun D.bellman_valueFunction s
   rw [← hfix, ← heq]
   rfl
 

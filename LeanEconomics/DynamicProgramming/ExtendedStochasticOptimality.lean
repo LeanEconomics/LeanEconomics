@@ -139,14 +139,8 @@ noncomputable def expectH (n : ℕ) (f : (Fin n → Z) → ℝ) : ℝ :=
   ∑ h : Fin n → Z, p.histProb n h * f h
 
 theorem abs_expectH_le {n : ℕ} {f : (Fin n → Z) → ℝ} {C : ℝ}
-    (hf : ∀ h, |f h| ≤ C) : |p.expectH n f| ≤ C := by
-  calc |p.expectH n f| ≤ ∑ h : Fin n → Z, |p.histProb n h * f h| :=
-        Finset.abs_sum_le_sum_abs _ _
-    _ ≤ ∑ h : Fin n → Z, p.histProb n h * C := by
-        refine Finset.sum_le_sum fun h _ => ?_
-        rw [abs_mul, abs_of_nonneg (p.histProb_nonneg n h)]
-        exact mul_le_mul_of_nonneg_left (hf _) (p.histProb_nonneg n h)
-    _ = C := by rw [← Finset.sum_mul, p.sum_histProb, one_mul]
+    (hf : ∀ h, |f h| ≤ C) : |p.expectH n f| ≤ C :=
+  abs_sum_mul_le_of_sum_eq_one (p.histProb_nonneg n) (p.sum_histProb n) hf
 
 /-- The expected discounted reward collected at date `n`. -/
 noncomputable def payoff (n : ℕ) : ℝ := (D.discount : ℝ) ^ n * p.expectH n (p.rewardR n)
@@ -160,9 +154,8 @@ theorem abs_payoff_le (n : ℕ) :
 
 theorem summable_payoff : Summable p.payoff := by
   have hβ1 : (D.discount : ℝ) < 1 := by exact_mod_cast D.discount_lt_one
-  have hgeom : Summable fun n : ℕ => (D.discount : ℝ) ^ n * (|p.rewardFloor| + |D.rewardMax|) :=
-    (summable_geometric_of_lt_one D.discount.coe_nonneg hβ1).mul_right _
-  exact Summable.of_norm_bounded hgeom fun n => by simpa using p.abs_payoff_le n
+  have hgeom := summable_geometric_of_lt_one D.discount.coe_nonneg hβ1
+  exact .of_norm_bounded (hgeom.mul_right _) fun n => by simpa using p.abs_payoff_le n
 
 /-- **The value of a contingent plan.** -/
 noncomputable def value : ℝ := ∑' n, p.payoff n
@@ -175,14 +168,26 @@ theorem abs_tail_le (N : ℕ) : |p.tail N| ≤ ‖D.valueFunction‖ :=
   p.abs_expectH_le (n := N) (f := fun h => D.valueFunction (p.state N h))
     fun h => D.valueFunction.norm_coe_le_norm _
 
+/-- The expected value function at date `N + 1`, split over the date-`N` history and the
+last shock. -/
+theorem tail_succ (N : ℕ) :
+    p.tail (N + 1) = ∑ h : Fin N → Z, p.histProb N h
+      * ∑ z : Z, D.prob z (p.state N h, p.action N h)
+        * D.valueFunction (p.state (N + 1) (Fin.snoc h z)) := by
+  rw [tail, sum_snoc]
+  refine Finset.sum_congr rfl fun h _ => ?_
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun z _ => ?_
+  rw [histProb_snoc]
+  ring
+
 /-- The Bellman inequality along the plan, as a comparison between REALS. -/
 theorem step_le (n : ℕ) (h : Fin n → Z) :
     p.rewardR n h + (D.discount : ℝ) * ∑ z : Z, D.prob z (p.state n h, p.action n h)
         * D.valueFunction (p.state (n + 1) (Fin.snoc h z))
       ≤ D.valueFunction (p.state n h) := by
-  have hfix : D.bellmanFn D.valueFunction (p.state n h) = D.valueFunction (p.state n h) := by
-    conv_rhs => rw [← D.bellman_valueFunction]
-    rfl
+  have hfix : D.bellmanFn D.valueFunction (p.state n h) = D.valueFunction (p.state n h) :=
+    DFunLike.congr_fun D.bellman_valueFunction _
   have hle := hfix ▸ D.le_bellmanFn D.valueFunction (p.action_mem n h)
   rw [objectiveE, ← p.coe_reward n h, ← EReal.coe_add, EReal.coe_le_coe_iff] at hle
   have hexp : D.expect D.valueFunction (p.state n h, p.action n h)
@@ -205,17 +210,7 @@ theorem partialSum_add_tail_le {s₀ : S} (p : D.Plan s₀) (N : ℕ) :
   | succ N ih =>
       have hβ : (0 : ℝ) ≤ (D.discount : ℝ) ^ N := by positivity
       have havg : p.expectH N (p.rewardR N) + (D.discount : ℝ) * p.tail (N + 1) ≤ p.tail N := by
-        have hsplit : p.tail (N + 1)
-            = ∑ h : Fin N → Z, p.histProb N h
-              * ∑ z : Z, D.prob z (p.state N h, p.action N h)
-                * D.valueFunction (p.state (N + 1) (Fin.snoc h z)) := by
-          rw [Plan.tail, sum_snoc]
-          refine Finset.sum_congr rfl fun h _ => ?_
-          rw [Finset.mul_sum]
-          refine Finset.sum_congr rfl fun z _ => ?_
-          rw [Plan.histProb_snoc]
-          ring
-        rw [Plan.expectH, hsplit, Plan.tail, Finset.mul_sum, ← Finset.sum_add_distrib]
+        rw [Plan.expectH, p.tail_succ, Plan.tail, Finset.mul_sum, ← Finset.sum_add_distrib]
         refine Finset.sum_le_sum fun h _ => ?_
         nlinarith [mul_le_mul_of_nonneg_left (p.step_le N h) (p.histProb_nonneg N h)]
       have hscaled := mul_le_mul_of_nonneg_left havg hβ
@@ -227,24 +222,13 @@ theorem partialSum_add_tail_le {s₀ : S} (p : D.Plan s₀) (N : ℕ) :
 theorem tendsto_tail_zero {s₀ : S} (p : D.Plan s₀) :
     Tendsto (fun N => (D.discount : ℝ) ^ N * p.tail N) atTop (𝓝 0) := by
   have hβ1 : (D.discount : ℝ) < 1 := by exact_mod_cast D.discount_lt_one
-  have hgeom : Tendsto (fun N => (D.discount : ℝ) ^ N * ‖D.valueFunction‖) atTop (𝓝 0) := by
-    have := tendsto_pow_atTop_nhds_zero_of_lt_one D.discount.coe_nonneg hβ1
-    simpa using this.mul_const ‖D.valueFunction‖
-  refine squeeze_zero_norm' ?_ hgeom
-  filter_upwards with N
-  have hβ : (0 : ℝ) ≤ (D.discount : ℝ) ^ N := by positivity
-  rw [norm_mul, Real.norm_eq_abs, abs_of_nonneg hβ, Real.norm_eq_abs]
-  exact mul_le_mul_of_nonneg_left (p.abs_tail_le N) hβ
+  have hgeom := tendsto_pow_atTop_nhds_zero_of_lt_one D.discount.coe_nonneg hβ1
+  exact hgeom.zero_mul_isBoundedUnder_le
+    (isBoundedUnder_of ⟨_, fun N => by simpa using p.abs_tail_le N⟩)
 
 /-- **No floored contingent plan beats the value function.** -/
-theorem Plan.value_le {s₀ : S} (p : D.Plan s₀) : p.value ≤ D.valueFunction s₀ := by
-  have hsum : Tendsto (fun N => ∑ n ∈ Finset.range N, p.payoff n) atTop (𝓝 p.value) :=
-    p.summable_payoff.hasSum.tendsto_sum_nat
-  have hcomb : Tendsto (fun N => ∑ n ∈ Finset.range N, p.payoff n
-      + (D.discount : ℝ) ^ N * p.tail N) atTop (𝓝 (p.value + 0)) :=
-    hsum.add (tendsto_tail_zero p)
-  rw [add_zero] at hcomb
-  exact le_of_tendsto' hcomb fun N => partialSum_add_tail_le p N
+theorem Plan.value_le {s₀ : S} (p : D.Plan s₀) : p.value ≤ D.valueFunction s₀ :=
+  tsum_le_of_sum_range_add_le p.summable_payoff (tendsto_tail_zero p) (partialSum_add_tail_le p)
 
 /-! ### The greedy plan attains it -/
 
@@ -346,17 +330,7 @@ theorem policy_partialSum_add_tail (D : ExtendedStochasticProgram S A Z) (s₀ :
         rw [hexp, p.rewardR_eq N h]
         linarith [heq]
       have havg : p.expectH N (p.rewardR N) + (D.discount : ℝ) * p.tail (N + 1) = p.tail N := by
-        have hsplit : p.tail (N + 1)
-            = ∑ h : Fin N → Z, p.histProb N h
-              * ∑ z : Z, D.prob z (p.state N h, p.action N h)
-                * D.valueFunction (p.state (N + 1) (Fin.snoc h z)) := by
-          rw [Plan.tail, sum_snoc]
-          refine Finset.sum_congr rfl fun h _ => ?_
-          rw [Finset.mul_sum]
-          refine Finset.sum_congr rfl fun z _ => ?_
-          rw [Plan.histProb_snoc]
-          ring
-        rw [Plan.expectH, hsplit, Plan.tail, Finset.mul_sum, ← Finset.sum_add_distrib]
+        rw [Plan.expectH, p.tail_succ, Plan.tail, Finset.mul_sum, ← Finset.sum_add_distrib]
         refine Finset.sum_congr rfl fun h _ => ?_
         linear_combination (p.histProb N h) * hstep h
       have hscaled : (D.discount : ℝ) ^ N * (p.expectH N (p.rewardR N)
@@ -369,17 +343,9 @@ theorem policy_partialSum_add_tail (D : ExtendedStochasticProgram S A Z) (s₀ :
 
 /-- **The greedy plan attains the value function.** -/
 theorem policyPlan_value (D : ExtendedStochasticProgram S A Z) (s₀ : S) :
-    (D.policyPlan s₀).value = D.valueFunction s₀ := by
-  have hsum : Tendsto (fun N => ∑ n ∈ Finset.range N, (D.policyPlan s₀).payoff n) atTop
-      (𝓝 (D.policyPlan s₀).value) :=
-    (D.policyPlan s₀).summable_payoff.hasSum.tendsto_sum_nat
-  have hcomb : Tendsto (fun N => ∑ n ∈ Finset.range N, (D.policyPlan s₀).payoff n
-      + (D.discount : ℝ) ^ N * (D.policyPlan s₀).tail N) atTop
-      (𝓝 ((D.policyPlan s₀).value + 0)) :=
-    hsum.add (tendsto_tail_zero (D.policyPlan s₀))
-  rw [add_zero] at hcomb
-  exact tendsto_nhds_unique (hcomb.congr fun N => D.policy_partialSum_add_tail s₀ N)
-    tendsto_const_nhds
+    (D.policyPlan s₀).value = D.valueFunction s₀ :=
+  tsum_eq_of_sum_range_add_eq (D.policyPlan s₀).summable_payoff
+    (tendsto_tail_zero (D.policyPlan s₀)) (D.policy_partialSum_add_tail s₀)
 
 /-! ### The principle of optimality -/
 

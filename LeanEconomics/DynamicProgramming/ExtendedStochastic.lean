@@ -101,16 +101,9 @@ theorem continuous_uncurry_objectiveE (v : S →ᵇ ℝ) : Continuous ↿(D.obje
     (h1.continuousAt.prodMk h2.continuousAt)
 
 /-- An average of values of `v` is no larger than the size of `v`. -/
-theorem abs_expect_le (v : S →ᵇ ℝ) (p : S × A) : |D.expect v p| ≤ ‖v‖ := by
-  calc |D.expect v p| ≤ ∑ z, |D.prob z p * v (D.transition z p)| :=
-        Finset.abs_sum_le_sum_abs _ _
-    _ = ∑ z, D.prob z p * |v (D.transition z p)| := by
-        refine Finset.sum_congr rfl fun z _ => ?_
-        rw [abs_mul, abs_of_nonneg (D.prob_nonneg z p)]
-    _ ≤ ∑ z, D.prob z p * ‖v‖ := by
-        refine Finset.sum_le_sum fun z _ => mul_le_mul_of_nonneg_left ?_ (D.prob_nonneg z p)
-        simpa [Real.norm_eq_abs] using v.norm_coe_le_norm (D.transition z p)
-    _ = ‖v‖ := by rw [← Finset.sum_mul, D.prob_sum, one_mul]
+theorem abs_expect_le (v : S →ᵇ ℝ) (p : S × A) : |D.expect v p| ≤ ‖v‖ :=
+  abs_sum_mul_le_of_sum_eq_one (fun z => D.prob_nonneg z p) (D.prob_sum p) fun z => by
+    simpa [Real.norm_eq_abs] using v.norm_coe_le_norm (D.transition z p)
 
 theorem maxE_le (v : S →ᵇ ℝ) (s : S) : D.maxE v s ≤ ((D.hiBound v : ℝ) : EReal) := by
   refine maxValueE_le fun a ha => ?_
@@ -137,17 +130,11 @@ theorem le_maxE (v : S →ᵇ ℝ) (s : S) : ((D.loBound v : ℝ) : EReal) ≤ D
         congr 1
     _ ≤ _ := add_le_add h1 h2
 
-theorem maxE_ne_top (v : S →ᵇ ℝ) (s : S) : D.maxE v s ≠ ⊤ := by
-  intro h
-  have hle := D.maxE_le v s
-  rw [h, top_le_iff] at hle
-  exact EReal.coe_ne_top _ hle
+theorem maxE_ne_top (v : S →ᵇ ℝ) (s : S) : D.maxE v s ≠ ⊤ :=
+  ne_top_of_le_ne_top (EReal.coe_ne_top _) (D.maxE_le v s)
 
-theorem maxE_ne_bot (v : S →ᵇ ℝ) (s : S) : D.maxE v s ≠ ⊥ := by
-  intro h
-  have hle := D.le_maxE v s
-  rw [h, le_bot_iff] at hle
-  exact EReal.coe_ne_bot _ hle
+theorem maxE_ne_bot (v : S →ᵇ ℝ) (s : S) : D.maxE v s ≠ ⊥ :=
+  ne_bot_of_le_ne_bot (EReal.coe_ne_bot _) (D.le_maxE v s)
 
 /-- The Bellman operator as a bare real-valued function. -/
 noncomputable def bellmanFn (v : S →ᵇ ℝ) (s : S) : ℝ := (D.maxE v s).toReal
@@ -178,14 +165,8 @@ theorem bellmanFn_bounds (v : S →ᵇ ℝ) (s : S) :
     exact this
 
 theorem abs_bellmanFn_le (v : S →ᵇ ℝ) (s : S) :
-    |D.bellmanFn v s| ≤ max |D.loBound v| |D.hiBound v| := by
-  obtain ⟨h1, h2⟩ := D.bellmanFn_bounds v s
-  rw [abs_le]
-  constructor
-  · have h3 : -|D.loBound v| ≤ D.loBound v := neg_abs_le _
-    have h4 : -(max |D.loBound v| |D.hiBound v|) ≤ -|D.loBound v| := neg_le_neg (le_max_left _ _)
-    linarith
-  · exact h2.trans ((le_abs_self _).trans (le_max_right _ _))
+    |D.bellmanFn v s| ≤ max |D.loBound v| |D.hiBound v| :=
+  abs_le_max_abs_abs (D.bellmanFn_bounds v s).1 (D.bellmanFn_bounds v s).2
 
 theorem continuous_bellmanFn (v : S →ᵇ ℝ) : Continuous (D.bellmanFn v) := by
   have hcont : Continuous (D.maxE v) :=
@@ -347,11 +328,8 @@ theorem valueFunction_le_const {c : ℝ} (hc : D.rewardMax + D.discount * c ≤ 
     | succ k ih =>
         rw [Function.iterate_succ_apply']
         exact le_trans (D.blackwell.monotone ih) (D.bellman_const_le hc)
-  have hlim := D.tendsto_iterate_valueFunction (const S c)
-  have hpt : Filter.Tendsto (fun n => D.bellman^[n] (const S c) s) Filter.atTop
-      (𝓝 (D.valueFunction s)) :=
-    ((BoundedContinuousFunction.evalCLM ℝ s).continuous.tendsto _).comp hlim
-  exact le_of_tendsto' hpt fun n => hiter n s
+  exact le_of_tendsto' (D.blackwell.tendsto_iterate_valueFunction_apply D.discount_lt_one _ s)
+    fun n => hiter n s
 
 theorem const_le_valueFunction {c : ℝ} (hc : c ≤ D.rewardMin + D.discount * c) (s : S) :
     c ≤ D.valueFunction s := by
@@ -362,11 +340,8 @@ theorem const_le_valueFunction {c : ℝ} (hc : c ≤ D.rewardMin + D.discount * 
     | succ k ih =>
         rw [Function.iterate_succ_apply']
         exact le_trans (D.le_bellman_const hc) (D.blackwell.monotone ih)
-  have hlim := D.tendsto_iterate_valueFunction (const S c)
-  have hpt : Filter.Tendsto (fun n => D.bellman^[n] (const S c) s) Filter.atTop
-      (𝓝 (D.valueFunction s)) :=
-    ((BoundedContinuousFunction.evalCLM ℝ s).continuous.tendsto _).comp hlim
-  exact ge_of_tendsto' hpt fun n => hiter n s
+  exact ge_of_tendsto' (D.blackwell.tendsto_iterate_valueFunction_apply D.discount_lt_one _ s)
+    fun n => hiter n s
 
 /-- **A dominated operator has a dominated value function, on an invariant class.** The
 domination need only hold on a class of continuation values that contains `0` and that the
@@ -377,29 +352,9 @@ reward is nonnegative. -/
 theorem valueFunction_le_of_bellman_le_on (D₁ D₂ : ExtendedStochasticProgram S A Z)
     (C : (S →ᵇ ℝ) → Prop) (hC0 : C 0) (hC : ∀ v, C v → C (D₁.bellman v))
     (hle : ∀ v : S →ᵇ ℝ, C v → ⇑(D₁.bellman v) ≤ ⇑(D₂.bellman v)) (s : S) :
-    D₁.valueFunction s ≤ D₂.valueFunction s := by
-  have hmemC : ∀ n : ℕ, C (D₁.bellman^[n] (0 : S →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => simpa using hC0
-    | succ k ih => rw [Function.iterate_succ_apply']; exact hC _ ih
-  have hiter : ∀ n : ℕ,
-      ⇑(D₁.bellman^[n] (0 : S →ᵇ ℝ)) ≤ ⇑(D₂.bellman^[n] (0 : S →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => simp
-    | succ k ih =>
-        rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
-        exact le_trans (hle _ (hmemC k)) (D₂.blackwell.monotone ih)
-  have hp₁ : Filter.Tendsto (fun n => D₁.bellman^[n] (0 : S →ᵇ ℝ) s) Filter.atTop
-      (𝓝 (D₁.valueFunction s)) :=
-    ((BoundedContinuousFunction.evalCLM ℝ s).continuous.tendsto _).comp
-      (D₁.tendsto_iterate_valueFunction 0)
-  have hp₂ : Filter.Tendsto (fun n => D₂.bellman^[n] (0 : S →ᵇ ℝ) s) Filter.atTop
-      (𝓝 (D₂.valueFunction s)) :=
-    ((BoundedContinuousFunction.evalCLM ℝ s).continuous.tendsto _).comp
-      (D₂.tendsto_iterate_valueFunction 0)
-  exact le_of_tendsto_of_tendsto hp₁ hp₂ (Filter.Eventually.of_forall fun n => hiter n s)
+    D₁.valueFunction s ≤ D₂.valueFunction s :=
+  D₁.blackwell.valueFunction_le_on D₂.blackwell D₁.discount_lt_one D₂.discount_lt_one C hC0 hC
+    hle s
 
 /-- **Nonnegative rewards give a nonnegative value.** -/
 theorem zero_le_bellman (D : ExtendedStochasticProgram S A Z) (hmin : 0 ≤ D.rewardMin)
@@ -435,9 +390,8 @@ theorem exists_optimal_policy (s : S) :
             ℝ) : EReal) := by
   obtain ⟨a, ha, heq⟩ := D.exists_optimal_action D.valueFunction s
   refine ⟨a, ha, ?_⟩
-  have hfix : D.bellmanFn D.valueFunction s = D.valueFunction s := by
-    conv_rhs => rw [← D.bellman_valueFunction]
-    rfl
+  have hfix : D.bellmanFn D.valueFunction s = D.valueFunction s :=
+    DFunLike.congr_fun D.bellman_valueFunction s
   rw [← hfix, ← heq]
   rfl
 

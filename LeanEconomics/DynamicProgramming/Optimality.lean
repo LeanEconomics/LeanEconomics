@@ -57,6 +57,27 @@ open Filter Topology
 
 namespace LeanEconomics
 
+/-! ### Discounted limits
+
+Two facts about partial sums, shared by the deterministic and stochastic principles of
+optimality. -/
+
+/-- If every partial sum plus a vanishing tail is at most `V`, so is the whole sum. -/
+theorem tsum_le_of_sum_range_add_le {f t : ℕ → ℝ} {V : ℝ} (hf : Summable f)
+    (ht : Tendsto t atTop (𝓝 0)) (h : ∀ N, ∑ n ∈ Finset.range N, f n + t N ≤ V) :
+    ∑' n, f n ≤ V := by
+  have hcomb := hf.hasSum.tendsto_sum_nat.add ht
+  rw [add_zero] at hcomb
+  exact le_of_tendsto' hcomb h
+
+/-- If every partial sum plus a vanishing tail equals `V`, so does the whole sum. -/
+theorem tsum_eq_of_sum_range_add_eq {f t : ℕ → ℝ} {V : ℝ} (hf : Summable f)
+    (ht : Tendsto t atTop (𝓝 0)) (h : ∀ N, ∑ n ∈ Finset.range N, f n + t N = V) :
+    ∑' n, f n = V := by
+  have hcomb := hf.hasSum.tendsto_sum_nat.add ht
+  rw [add_zero] at hcomb
+  exact tendsto_nhds_unique (hcomb.congr h) tendsto_const_nhds
+
 variable {S A : Type*} [TopologicalSpace S] [TopologicalSpace A]
 
 namespace DynamicProgram
@@ -93,9 +114,8 @@ theorem abs_payoff_le (n : ℕ) : |p.payoff n| ≤ (D.discount : ℝ) ^ n * ‖D
 geometric. -/
 theorem summable_payoff : Summable p.payoff := by
   have hβ1 : (D.discount : ℝ) < 1 := by exact_mod_cast D.discount_lt_one
-  have hgeom : Summable fun n : ℕ => (D.discount : ℝ) ^ n * ‖D.reward‖ :=
-    (summable_geometric_of_lt_one D.discount.coe_nonneg hβ1).mul_right _
-  exact Summable.of_norm_bounded hgeom fun n => by simpa using p.abs_payoff_le n
+  have hgeom := summable_geometric_of_lt_one D.discount.coe_nonneg hβ1
+  exact .of_norm_bounded (hgeom.mul_right _) fun n => by simpa using p.abs_payoff_le n
 
 /-- **The value of a plan**: its discounted reward stream. -/
 noncomputable def value : ℝ := ∑' n, p.payoff n
@@ -115,9 +135,8 @@ theorem partialSum_add_tail_le {s₀ : S} (p : D.Plan s₀) (N : ℕ) :
   | succ N ih =>
       have hβ : (0 : ℝ) ≤ (D.discount : ℝ) ^ N := by positivity
       -- the value function is its own Bellman value at the state the plan has reached
-      have hfix : D.bellmanFn D.valueFunction (p.state N) = D.valueFunction (p.state N) := by
-        conv_rhs => rw [← D.bellman_valueFunction]
-        rfl
+      have hfix : D.bellmanFn D.valueFunction (p.state N) = D.valueFunction (p.state N) :=
+        DFunLike.congr_fun D.bellman_valueFunction _
       have hstep : D.objective D.valueFunction (p.state N) (p.action N)
           ≤ D.valueFunction (p.state N) :=
         hfix ▸ D.le_bellmanFn D.valueFunction (p.action_mem N)
@@ -139,24 +158,13 @@ theorem partialSum_add_tail_le {s₀ : S} (p : D.Plan s₀) (N : ℕ) :
 theorem tendsto_tail_zero {s₀ : S} (p : D.Plan s₀) :
     Tendsto (fun N => (D.discount : ℝ) ^ N * D.valueFunction (p.state N)) atTop (𝓝 0) := by
   have hβ1 : (D.discount : ℝ) < 1 := by exact_mod_cast D.discount_lt_one
-  have hgeom : Tendsto (fun N => (D.discount : ℝ) ^ N * ‖D.valueFunction‖) atTop (𝓝 0) := by
-    have := tendsto_pow_atTop_nhds_zero_of_lt_one D.discount.coe_nonneg hβ1
-    simpa using this.mul_const ‖D.valueFunction‖
-  refine squeeze_zero_norm' ?_ hgeom
-  filter_upwards with N
-  have hβ : (0 : ℝ) ≤ (D.discount : ℝ) ^ N := by positivity
-  rw [norm_mul, Real.norm_eq_abs, abs_of_nonneg hβ, Real.norm_eq_abs]
-  exact mul_le_mul_of_nonneg_left (D.valueFunction.norm_coe_le_norm _) hβ
+  have hgeom := tendsto_pow_atTop_nhds_zero_of_lt_one D.discount.coe_nonneg hβ1
+  exact hgeom.zero_mul_isBoundedUnder_le
+    (isBoundedUnder_of ⟨_, fun N => D.valueFunction.norm_coe_le_norm (p.state N)⟩)
 
 /-- **No feasible plan beats the value function.** -/
-theorem Plan.value_le {s₀ : S} (p : D.Plan s₀) : p.value ≤ D.valueFunction s₀ := by
-  have hsum : Tendsto (fun N => ∑ n ∈ Finset.range N, p.payoff n) atTop (𝓝 p.value) :=
-    p.summable_payoff.hasSum.tendsto_sum_nat
-  have hcomb : Tendsto (fun N => ∑ n ∈ Finset.range N, p.payoff n
-      + (D.discount : ℝ) ^ N * D.valueFunction (p.state N)) atTop (𝓝 (p.value + 0)) :=
-    hsum.add (tendsto_tail_zero p)
-  rw [add_zero] at hcomb
-  exact le_of_tendsto' hcomb fun N => partialSum_add_tail_le p N
+theorem Plan.value_le {s₀ : S} (p : D.Plan s₀) : p.value ≤ D.valueFunction s₀ :=
+  tsum_le_of_sum_range_add_le p.summable_payoff (tendsto_tail_zero p) (partialSum_add_tail_le p)
 
 /-! ### The greedy plan attains it
 
@@ -223,17 +231,9 @@ theorem policy_partialSum_add_tail (D : DynamicProgram S A) (s₀ : S) (N : ℕ)
 
 /-- **The greedy plan attains the value function.** -/
 theorem policyPlan_value (D : DynamicProgram S A) (s₀ : S) :
-    (D.policyPlan s₀).value = D.valueFunction s₀ := by
-  have hsum : Tendsto (fun N => ∑ n ∈ Finset.range N, (D.policyPlan s₀).payoff n) atTop
-      (𝓝 (D.policyPlan s₀).value) :=
-    (D.policyPlan s₀).summable_payoff.hasSum.tendsto_sum_nat
-  have hcomb : Tendsto (fun N => ∑ n ∈ Finset.range N, (D.policyPlan s₀).payoff n
-      + (D.discount : ℝ) ^ N * D.valueFunction ((D.policyPlan s₀).state N)) atTop
-      (𝓝 ((D.policyPlan s₀).value + 0)) :=
-    hsum.add (tendsto_tail_zero (D.policyPlan s₀))
-  rw [add_zero] at hcomb
-  exact tendsto_nhds_unique (hcomb.congr fun N => D.policy_partialSum_add_tail s₀ N)
-    tendsto_const_nhds
+    (D.policyPlan s₀).value = D.valueFunction s₀ :=
+  tsum_eq_of_sum_range_add_eq (D.policyPlan s₀).summable_payoff
+    (tendsto_tail_zero (D.policyPlan s₀)) (D.policy_partialSum_add_tail s₀)
 
 /-! ### The principle of optimality -/
 

@@ -174,11 +174,9 @@ theorem bellmanFn_le (u : S →ᵇ ℝ) {s : S} {c : ℝ}
   maxValue_le (D.feasible_nonempty s) h
 
 theorem abs_bellmanFn_le (u : S →ᵇ ℝ) (s : S) :
-    |D.bellmanFn u s| ≤ ‖D.rewardOverWeight‖ + D.modulus * ‖u‖ := by
-  obtain ⟨a, ha⟩ := D.feasible_nonempty s
-  rw [abs_le]
-  refine ⟨?_, D.bellmanFn_le u fun b hb => (le_abs_self _).trans (D.abs_objective_le u hb)⟩
-  exact le_trans (neg_le_of_abs_le (D.abs_objective_le u ha)) (D.le_bellmanFn u ha)
+    |D.bellmanFn u s| ≤ ‖D.rewardOverWeight‖ + D.modulus * ‖u‖ :=
+  abs_maxValue_le (D.continuous_uncurry_objective u) (D.feasible_nonempty s)
+    (D.isCompact_feasible s) fun _ hb => D.abs_objective_le u hb
 
 /-- The **conjugated Bellman operator** `u ↦ T (u * w) / w` on bounded continuous
 functions. -/
@@ -251,13 +249,9 @@ theorem blackwell : Blackwell D.modulus D.bellman where
 /-- The supremum is attained: an optimal action exists at every state. -/
 theorem exists_optimal_action (u : S →ᵇ ℝ) (s : S) :
     ∃ a ∈ D.feasible s, D.bellman u s = D.objective u s a ∧
-      ∀ b ∈ D.feasible s, D.objective u s b ≤ D.objective u s a := by
-  obtain ⟨a, ha, hmax⟩ :=
-    argmax_nonempty (D.continuous_uncurry_objective u) (D.feasible_nonempty s)
-      (D.isCompact_feasible s)
-  exact ⟨a, ha,
-    maxValue_eq (D.continuous_uncurry_objective u) (D.isCompact_feasible s) ⟨ha, hmax⟩,
-    fun b hb => isMaxOn_iff.mp hmax b hb⟩
+      ∀ b ∈ D.feasible s, D.objective u s b ≤ D.objective u s a :=
+  exists_maxValue_eq (D.continuous_uncurry_objective u) (D.feasible_nonempty s)
+    (D.isCompact_feasible s)
 
 section ValueFunction
 
