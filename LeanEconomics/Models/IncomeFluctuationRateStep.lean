@@ -406,22 +406,8 @@ theorem contIncreasingDifferences_withRate (h₁ : P.RateOK r₁) (h₂ : P.Rate
       ((P.withRate r₂ h₂).consumptionFnOf
         (((P.withRate r₂ h₂).toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z)) :
     ContIncreasingDifferences (P.withRate r₁ h₁) (P.withRate r₂ h₂) := by
-  have hvs : ∀ n : ℕ, ConcaveSlices (0 : ℝ) assetCap
-      (((P.withRate r₁ h₁).toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih =>
-      rw [Function.iterate_succ_apply']
-      exact (P.withRate r₁ h₁).concaveSlices_bellman ih
-  have hws : ∀ n : ℕ, ConcaveSlices (0 : ℝ) assetCap
-      (((P.withRate r₂ h₂).toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih =>
-      rw [Function.iterate_succ_apply']
-      exact (P.withRate r₂ h₂).concaveSlices_bellman ih
+  have hvs := (P.withRate r₁ h₁).concaveSlices_iterate_zero
+  have hws := (P.withRate r₂ h₂).concaveSlices_iterate_zero
   -- the induction
   have hstep : ∀ n : ℕ, IncDiffSlices (0 : ℝ) assetCap
       (((P.withRate r₁ h₁).toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ))
