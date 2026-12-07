@@ -20,6 +20,10 @@ against an arbitrary continuation. The one structural fact they use is that the 
 value depends on the saving chosen and the income state, never on current assets, so shifting
 both households' plans by their resource gap leaves consumption alone and moves only the
 continuation. That is true of `objROf` for exactly the same reason it is true of `objR`.
+
+The same exchange argument orders consumption across income states
+(`consumptionFnOf_le_across_states`): a state with more resources and a flatter continuation
+consumes more.
 -/
 
 open Set Filter Topology BoundedContinuousFunction
@@ -187,61 +191,89 @@ theorem policyOf_mono {v : (ℝ × Z) →ᵇ ℝ}
   exact absurd (P.optimal_action_unique_of_concaveSlices hv (s := (a', z)) ha' hys' hy's'
     hbell (P.policyOf_optimal v _)) (by linarith)
 
-/-! ### Monotonicity of the consumption function -/
+/-! ### Consumption is ordered across states
 
-/-- **Consumption rises with assets, whatever the continuation.** The exchange argument of
-`consumptionFn_mono`, run against `v`. -/
-theorem consumptionFnOf_mono {v : (ℝ × Z) →ᵇ ℝ}
-    (hv : ConcaveSlices assetFloor assetCap v) {a a' : ℝ} {z : Z}
-    (ha : a ∈ Icc assetFloor assetCap) (ha' : a' ∈ Icc assetFloor assetCap) (hle : a ≤ a') :
-    P.consumptionFnOf v z a ≤ P.consumptionFnOf v z a' := by
-  set Δ : ℝ := P.resources (a', z) - P.resources (a, z) with hΔdef
-  have hΔ : 0 ≤ Δ := by rw [hΔdef]; linarith [P.resources_mono (z := z) hle]
-  set b : ℝ := P.policyOf v (a, z) with hbdef
-  set b' : ℝ := P.policyOf v (a', z) with hb'def
+Compare two states, the second with at least the resources of the first and a continuation whose
+increments are no larger. The richer state has more resources and a flatter continuation, and
+both push consumption up. -/
+
+/-- **Consumption is ordered across states** against a continuation whose increments are
+antitone in income. -/
+theorem consumptionFnOf_le_across_states {v : (ℝ × Z) →ᵇ ℝ}
+    (hv : ConcaveSlices assetFloor assetCap v) {z₁ z₂ : Z}
+    (hid : ∀ x y : ℝ, x ∈ Icc assetFloor assetCap → y ∈ Icc assetFloor assetCap → x ≤ y →
+      P.contOf v z₂ y - P.contOf v z₂ x ≤ P.contOf v z₁ y - P.contOf v z₁ x)
+    {a a' : ℝ} (ha : a ∈ Icc assetFloor assetCap) (ha' : a' ∈ Icc assetFloor assetCap)
+    (hres : P.resources (a, z₁) ≤ P.resources (a', z₂)) :
+    P.consumptionFnOf v z₁ a ≤ P.consumptionFnOf v z₂ a' := by
+  set Δ : ℝ := P.resources (a', z₂) - P.resources (a, z₁) with hΔdef
+  have hΔ : 0 ≤ Δ := by rw [hΔdef]; linarith
+  set b : ℝ := P.policyOf v (a, z₁) with hbdef
+  set b' : ℝ := P.policyOf v (a', z₂) with hb'def
   by_contra hcon
   rw [not_le] at hcon
   have hgap : b + Δ < b' := by
     simp only [consumptionFnOf, consumption] at hcon
     rw [hΔdef]; linarith
-  have hbmem : b ∈ P.toExtended.feasible (a, z) := P.policyOf_mem v _
-  have hb'mem : b' ∈ P.toExtended.feasible (a', z) := P.policyOf_mem v _
+  have hbmem : b ∈ P.toExtended.feasible (a, z₁) := P.policyOf_mem v (a, z₁)
+  have hb'mem : b' ∈ P.toExtended.feasible (a', z₂) := P.policyOf_mem v (a', z₂)
   rw [P.feasible_eq] at hbmem hb'mem
-  have hshiftup : b + Δ ∈ P.toExtended.feasible (a', z) := by
+  have hms : P.maxSaving (a', z₂) ≤ P.maxSaving (a, z₁) + Δ := by
+    have hmin : min assetCap (P.resources (a', z₂))
+        ≤ min assetCap (P.resources (a, z₁)) + Δ := by
+      rcases le_total assetCap (P.resources (a, z₁)) with h | h
+      · rw [min_eq_left h]
+        exact le_trans (min_le_left _ _) (by linarith)
+      · rw [min_eq_right h]
+        exact le_trans (min_le_right _ _) (by rw [hΔdef]; linarith)
+    rw [P.maxSaving_eq, P.maxSaving_eq]
+    linarith
+  have hshiftup : b + Δ ∈ P.toExtended.feasible (a', z₂) := by
     rw [P.feasible_eq]
     exact ⟨by linarith [hbmem.1], by linarith [hb'mem.2]⟩
-  have hshiftdown : b' - Δ ∈ P.toExtended.feasible (a, z) := by
+  have hshiftdown : b' - Δ ∈ P.toExtended.feasible (a, z₁) := by
     rw [P.feasible_eq]
-    refine ⟨by linarith [hbmem.1], ?_⟩
-    have hms := P.maxSaving_le_add_sub (z := z) hle
-    rw [← hΔdef] at hms
-    linarith [hb'mem.2]
-  have hc1 : P.consumption (a, z) b ∈ P.dom := P.consumption_policyOf_mem_dom v ha
-  have hc2 : P.consumption (a', z) b' ∈ P.dom := P.consumption_policyOf_mem_dom v ha'
-  have he1 : P.consumption (a', z) (b + Δ) = P.consumption (a, z) b := by
+    exact ⟨by linarith [hbmem.1], by linarith [hb'mem.2]⟩
+  have hc1 : P.consumption (a, z₁) b ∈ P.dom := P.consumption_policyOf_mem_dom v ha
+  have hc2 : P.consumption (a', z₂) b' ∈ P.dom := P.consumption_policyOf_mem_dom v ha'
+  have he1 : P.consumption (a', z₂) (b + Δ) = P.consumption (a, z₁) b := by
     simp only [consumption, hΔdef]; ring
-  have he2 : P.consumption (a, z) (b' - Δ) = P.consumption (a', z) b' := by
+  have he2 : P.consumption (a, z₁) (b' - Δ) = P.consumption (a', z₂) b' := by
     simp only [consumption, hΔdef]; ring
   have hI := P.objROf_le_of_mem v ha hshiftdown (by rw [he2]; exact hc2)
   have hII := P.objROf_le_of_mem v ha' hshiftup (by rw [he1]; exact hc1)
   have hbreg : b ∈ Icc assetFloor assetCap := P.feasible_subset_region (P.policyOf_mem v _)
   have hb'reg : b' ∈ Icc assetFloor assetCap := P.feasible_subset_region (P.policyOf_mem v _)
-  have hshift := (P.concaveOn_contOf hv z).sub_le_sub_of_shift (c₁ := b) (c₂ := b' - Δ) (Δ := Δ)
+  -- concavity of the poorer continuation, shifted by `Δ`
+  have hshift := (P.concaveOn_contOf hv z₁).sub_le_sub_of_shift (c₁ := b) (c₂ := b' - Δ) (Δ := Δ)
     hbreg (by simpa using hb'reg) (by linarith) hΔ
   rw [sub_add_cancel] at hshift
-  have hβ : (0 : ℝ) ≤ (P.discount : ℝ) := P.discount.coe_nonneg
-  have hscaled := mul_le_mul_of_nonneg_left hshift hβ
+  -- and the richer continuation is flatter still
+  have hacross := hid (b + Δ) b' ⟨by linarith [hbreg.1], by linarith [hb'reg.2]⟩ hb'reg hgap.le
+  have hβ : (0 : ℝ) ≤ P.discount := P.discount.coe_nonneg
+  have hchain := mul_le_mul_of_nonneg_left (le_trans hacross hshift) hβ
   simp only [objROf, he1, he2] at hI hII
-  have hIIeq : P.objROf v (a', z) (b + Δ) = P.objROf v (a', z) b' := by
+  have hIIeq : P.objROf v (a', z₂) (b + Δ) = P.objROf v (a', z₂) b' := by
     simp only [objROf, he1]
-    nlinarith [hI, hII, hscaled]
-  have hbell : P.toExtended.objectiveE v (a', z) (b + Δ)
-      = ((P.toExtended.bellmanFn v (a', z) : ℝ) : EReal) := by
+    linarith [hI, hII, hchain]
+  have hbell : P.toExtended.objectiveE v (a', z₂) (b + Δ)
+      = ((P.toExtended.bellmanFn v (a', z₂) : ℝ) : EReal) := by
     rw [P.objectiveE_eq_coe_of v ha' hshiftup (by rw [he1]; exact hc1), hIIeq,
       ← P.objectiveE_eq_coe_of v ha' (P.policyOf_mem v _) hc2]
     exact P.policyOf_optimal v _
-  exact absurd (P.optimal_action_unique_of_concaveSlices hv (s := (a', z)) ha' hshiftup
-    (P.policyOf_mem v _) hbell (P.policyOf_optimal v _)) (by rw [← hb'def]; linarith)
+  exact absurd (P.optimal_action_unique_of_concaveSlices hv ha' hshiftup (P.policyOf_mem v _)
+    hbell (P.policyOf_optimal v _)) (by rw [← hb'def]; linarith)
+
+/-! ### Monotonicity of the consumption function -/
+
+/-- **Consumption rises with assets, whatever the continuation.** The one-state case of
+`consumptionFnOf_le_across_states`. -/
+theorem consumptionFnOf_mono {v : (ℝ × Z) →ᵇ ℝ}
+    (hv : ConcaveSlices assetFloor assetCap v) {a a' : ℝ} {z : Z}
+    (ha : a ∈ Icc assetFloor assetCap) (ha' : a' ∈ Icc assetFloor assetCap) (hle : a ≤ a') :
+    P.consumptionFnOf v z a ≤ P.consumptionFnOf v z a' :=
+  P.consumptionFnOf_le_across_states hv (fun _ _ _ _ _ => le_rfl) ha ha'
+    (P.resources_mono hle)
 
 /-! ### Saving stays strictly inside the feasible set
 
@@ -515,31 +547,6 @@ theorem norm_iterate_le (n : ℕ) :
 
 /-! ### Carroll and Kimball, assembled along the iteration -/
 
-/-- The limit step, split off from `concaveOn_consumptionFn_of_preserves`: concavity of the
-consumption functions of the iterates passes to the fixed point, because optimal actions survive
-a uniform limit. -/
-theorem concaveOn_consumptionFn_of_iterates
-    (hcons : ∀ n : ℕ, ∀ z : Z, ConcaveOn ℝ (Icc assetFloor assetCap)
-      (P.consumptionFnOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z)) (z : Z) :
-    ConcaveOn ℝ (Icc assetFloor assetCap) (P.consumptionFn z) := by
-  set T := P.toExtended.bellman with hTdef
-  have hlim : Tendsto (fun n => T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) atTop
-      (𝓝 P.toExtended.valueFunction) := P.toExtended.tendsto_iterate_valueFunction 0
-  have hpt : ∀ a ∈ Icc assetFloor assetCap,
-      Tendsto (fun n => P.consumptionFnOf (T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z a) atTop
-        (𝓝 (P.consumptionFn z a)) := by
-    intro a ha
-    have hp := P.tendsto_policyOf hlim P.concaveSlices_valueFunction (s := (a, z)) ha
-    have he : P.consumptionFn z a
-        = P.resources (a, z) - P.policyOf P.toExtended.valueFunction (a, z) := rfl
-    rw [he]
-    simpa only [consumptionFnOf, consumption] using tendsto_const_nhds.sub hp
-  refine ⟨convex_Icc _ _, fun x hx y hy θ φ hθ hφ hθφ => ?_⟩
-  have hm : θ • x + φ • y ∈ Icc assetFloor assetCap := convex_Icc _ _ hx hy hθ hφ hθφ
-  refine le_of_tendsto_of_tendsto
-    (((hpt x hx).const_smul θ).add ((hpt y hy).const_smul φ)) (hpt _ hm)
-    (Eventually.of_forall fun n => (hcons n z).2 hx hy hθ hφ hθφ)
-
 /-- **Carroll and Kimball (1996) for CRRA.** The consumption function is concave.
 
 Everything is now proved except the asset cap: `hslack` says the household never wants to save
@@ -552,12 +559,9 @@ theorem concaveOn_consumptionFnOf_iterates_of_crra {γ : ℝ} (hpc : P.PositiveC
       P.policyOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) (a, z) < assetCap) :
     ∀ n : ℕ, ∀ z : Z, ConcaveOn ℝ (Icc assetFloor assetCap)
       (P.consumptionFnOf ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z) := by
-  set T := P.toExtended.bellman with hTdef
-  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap (T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih => rw [Function.iterate_succ_apply']; exact P.concaveSlices_bellman ih
+  set T := P.toExtended.bellman
+  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap (T^[n] (0 : (ℝ × Z) →ᵇ ℝ)) :=
+    P.concaveSlices_iterate_zero
   · intro n
     induction n with
     | zero => exact P.concaveOn_consumptionFnOf_zero
@@ -601,12 +605,7 @@ theorem concaveOn_consumptionFn_of_marginal {γ m : ℝ} (hpc : P.PositiveConsum
         * (max |P.toExtended.rewardMin| |P.toExtended.rewardMax| / (1 - P.discount)) / m
       < assetCap)
     (z : Z) : ConcaveOn ℝ (Icc assetFloor assetCap) (P.consumptionFn z) := by
-  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap
-      ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih => rw [Function.iterate_succ_apply']; exact P.concaveSlices_bellman ih
+  have hslices := P.concaveSlices_iterate_zero
   refine P.concaveOn_consumptionFn_of_crra hpc hγ0 hβ hu (fun n a ha z' => ?_) z
   have hb := P.policyOf_le_of_marginal_bound (hslices n) hm hmarg ha z'
   have hn := P.norm_iterate_le n
@@ -875,12 +874,7 @@ theorem concaveOn_consumptionFn_of_oscSpread {γ θ : ℝ} (hγ0 : 0 < γ) (hγ1
     refine P.positiveConsumptionAll_of_marginalInada ?_
     rw [hb, hu]
     exact marginalInadaOn_Ici_crraUtility hγ0 hγ1
-  have hslices : ∀ n : ℕ, ConcaveSlices assetFloor assetCap
-      ((P.toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) := by
-    intro n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih => rw [Function.iterate_succ_apply']; exact P.concaveSlices_bellman ih
+  have hslices := P.concaveSlices_iterate_zero
   exact P.concaveOn_consumptionFn_of_iterates
     (P.concaveOn_consumptionFnOf_iterates_of_crra hpc hγ0 hβ hu
       (fun n a ha z' => P.crra_policyOf_lt_assetCap hγ0 hγ1 hθ0 hθ1 hu hpc (hslices n)

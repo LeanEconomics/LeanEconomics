@@ -99,66 +99,16 @@ only through cash on hand, and `consumptionFn_mono` generalises from two asset l
 income state to two states with ordered resources. -/
 
 /-- **Consumption rises with resources**, across income states as well as asset levels, whenever
-the two states share a continuation. This is `consumptionFn_mono` with the state allowed to
-move: its proof never used `z` for anything but `cont z`. -/
+the two states share a continuation. This is `consumptionFnOf_le_across_states` at the value
+function, where equal continuations have equal increments. -/
 theorem consumptionFn_mono_of_cont_eq {a a' : ℝ} {z₁ z₂ : Z} (hcont : P.cont z₁ = P.cont z₂)
     (ha : a ∈ Icc assetFloor assetCap) (ha' : a' ∈ Icc assetFloor assetCap)
     (hres : P.resources (a, z₁) ≤ P.resources (a', z₂)) :
     P.consumptionFn z₁ a ≤ P.consumptionFn z₂ a' := by
-  set Δ : ℝ := P.resources (a', z₂) - P.resources (a, z₁) with hΔdef
-  have hΔ : 0 ≤ Δ := by rw [hΔdef]; linarith
-  set b : ℝ := P.policy (a, z₁) with hbdef
-  set b' : ℝ := P.policy (a', z₂) with hb'def
-  by_contra hcon
-  rw [not_le] at hcon
-  have hgap : b + Δ < b' := by
-    simp only [consumptionFn, consumption] at hcon
-    rw [hΔdef]; linarith
-  have hbmem : b ∈ P.toExtended.feasible (a, z₁) := P.policy_mem _
-  have hb'mem : b' ∈ P.toExtended.feasible (a', z₂) := P.policy_mem _
-  rw [P.feasible_eq] at hbmem hb'mem
-  -- the saving cap cannot grow by more than resources do, across states as within one
-  have hms : P.maxSaving (a', z₂) ≤ P.maxSaving (a, z₁) + Δ := by
-    have hmin : min assetCap (P.resources (a', z₂))
-        ≤ min assetCap (P.resources (a, z₁)) + Δ := by
-      rcases le_total assetCap (P.resources (a, z₁)) with h | h
-      · rw [min_eq_left h]
-        exact le_trans (min_le_left _ _) (by linarith)
-      · rw [min_eq_right h]
-        exact le_trans (min_le_right _ _) (by rw [hΔdef]; linarith)
-    rw [P.maxSaving_eq, P.maxSaving_eq]
-    linarith
-  have hshiftup : b + Δ ∈ P.toExtended.feasible (a', z₂) := by
-    rw [P.feasible_eq]
-    exact ⟨by linarith [hbmem.1], by linarith [hb'mem.2]⟩
-  have hshiftdown : b' - Δ ∈ P.toExtended.feasible (a, z₁) := by
-    rw [P.feasible_eq]
-    exact ⟨by linarith [hbmem.1], by linarith [hb'mem.2]⟩
-  have hc1 : P.consumption (a, z₁) b ∈ P.dom := P.consumption_policy_mem_dom (s := (a, z₁)) ha
-  have hc2 : P.consumption (a', z₂) b' ∈ P.dom := P.consumption_policy_mem_dom (s := (a', z₂)) ha'
-  have he1 : P.consumption (a', z₂) (b + Δ) = P.consumption (a, z₁) b := by
-    simp only [consumption, hΔdef]; ring
-  have he2 : P.consumption (a, z₁) (b' - Δ) = P.consumption (a', z₂) b' := by
-    simp only [consumption, hΔdef]; ring
-  have hI := P.objR_le_of_mem ha hshiftdown (by rw [he2]; exact hc2)
-  have hII := P.objR_le_of_mem ha' hshiftup (by rw [he1]; exact hc1)
-  have hbreg : b ∈ Icc assetFloor assetCap := P.policy_mem_region _
-  have hb'reg : b' ∈ Icc assetFloor assetCap := P.policy_mem_region _
-  have hshift := (P.concaveOn_cont z₁).sub_le_sub_of_shift (c₁ := b) (c₂ := b' - Δ) (Δ := Δ)
-    hbreg (by simpa using hb'reg) (by linarith) hΔ
-  rw [sub_add_cancel] at hshift
-  have hβ : (0 : ℝ) ≤ P.discount := P.discount.coe_nonneg
-  have hscaled := mul_le_mul_of_nonneg_left hshift hβ
-  simp only [objR, he1, he2, ← hcont] at hI hII
-  have hIIeq : P.objR (a', z₂) (b + Δ) = P.objR (a', z₂) b' := by
-    simp only [objR, he1, ← hcont]
-    nlinarith [hI, hII, hscaled]
-  have hbell : P.toExtended.objectiveE P.toExtended.valueFunction (a', z₂) (b + Δ)
-      = ((P.toExtended.bellmanFn P.toExtended.valueFunction (a', z₂) : ℝ) : EReal) := by
-    rw [P.objectiveE_eq_coe ha' hshiftup (by rw [he1]; exact hc1), hIIeq,
-      ← P.objectiveE_eq_coe ha' (P.policy_mem _) hc2]
-    exact P.policy_optimal _
-  exact absurd (P.eq_policy_of_optimal ha' hshiftup hbell) (by rw [← hb'def]; linarith)
+  have hid : ∀ x y : ℝ, P.cont z₂ y - P.cont z₂ x ≤ P.cont z₁ y - P.cont z₁ x := by
+    intro x y; rw [hcont]
+  exact P.consumptionFnOf_le_across_states (v := P.toExtended.valueFunction)
+    P.concaveSlices_valueFunction (fun x y _ _ _ => hid x y) ha ha' hres
 
 /-- Income is iid: the transition probabilities do not depend on today's state. -/
 def IidIncome : Prop := ∀ z₁ z₂ z' : Z, P.transitionMatrix z₁ z' = P.transitionMatrix z₂ z'

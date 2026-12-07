@@ -85,14 +85,8 @@ theorem nearLog_policy_mono_interest {r₁ r₂ : ℝ} (hr₁ : r₁ ∈ Icc (0 
     (nearLog.withRate r₁ h₁).policy (a, z) ≤ (nearLog.withRate r₂ h₂).policy (a, z) := by
   have hpc := nearLog_withRate_positiveConsumptionAll h₂
   -- concave slices of both iterate sequences
-  have hslices : ∀ (r : ℝ) (hrr : nearLog.RateOK r) (n : ℕ), ConcaveSlices (0 : ℝ) 1
-      (((nearLog.withRate r hrr).toExtended.bellman)^[n] (0 : (ℝ × Fin 2) →ᵇ ℝ)) := by
-    intro r hrr n
-    induction n with
-    | zero => exact concaveSlices_zero
-    | succ k ih =>
-      rw [Function.iterate_succ_apply']
-      exact (nearLog.withRate r hrr).concaveSlices_bellman ih
+  have hslices (r : ℝ) (hrr : nearLog.RateOK r) :=
+    (nearLog.withRate r hrr).concaveSlices_iterate_zero
   -- the oscillation bound, uniform in the rate, so it covers both sequences
   have hosc : ∀ (r : ℝ) (hrq : r ∈ Icc (0 : ℝ) (1 / 200)) (hrr : nearLog.RateOK r) (n : ℕ),
       (nearLog.withRate r₂ h₂).OscOn
