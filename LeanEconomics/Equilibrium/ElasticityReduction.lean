@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Kirkby
 -/
 import LeanEconomics.Equilibrium.AiyagariUniqueness
+import LeanEconomics.Equilibrium.DebtorRate
 
 /-!
 # Saving rises with the rate whenever consumption's elasticity to the rate is small
@@ -24,7 +25,8 @@ the lower-rate household has room above the floor, so `u'(c₁(a, z)) ≤ βR₁
 it consumes strictly less today, so `u'(c₂(a, z)) < u'(c₁(a, z))`; and consumption rises with
 assets, so `u'(c₂(a'₁, ·)) ≤ u'(c₂(a'₂, ·))`. Chaining these,
 `R₂ E u'(c₂(a'₁, ·)) < R₁ E u'(c₁(a'₁, ·))`, which the elasticity condition at `b = a'₁` forbids
-(`policy_le_policy_withRate_of_marginal`).
+(`policy_le_policy_withRate_of_marginal`). The chain is proved once, for any borrowing limit, as
+`euler_chain_absurd_of_le` in `DebtorRate`.
 
 For `γ ≤ 1` the condition is what the rescaling argument of `policy_mono_withRate_hara`
 delivers. For `γ > 1` it is a genuine restriction: it says the income effect of the rate on
@@ -66,115 +68,9 @@ theorem policy_le_policy_withRate_of_marginal_at {r₁ r₂ : ℝ} (h₁ : P.Rat
     (helas : ∀ z' : Z,
       (1 + r₁) * du ((P.withRate r₁ h₁).consumptionFn z' ((P.withRate r₁ h₁).policy (a, z)))
         ≤ (1 + r₂) * du ((P.withRate r₂ h₂).consumptionFn z' ((P.withRate r₁ h₁).policy (a, z)))) :
-    (P.withRate r₁ h₁).policy (a, z) ≤ (P.withRate r₂ h₂).policy (a, z) := by
-  classical
-  by_contra hcon
-  push Not at hcon
-  have hβ : (0 : ℝ) ≤ (P.discount : ℝ) := P.discount.coe_nonneg
-  have hR₁ : (0 : ℝ) < 1 + r₁ := h₁.1
-  have hR₂ : (0 : ℝ) < 1 + r₂ := h₂.1
-  -- the two savings and the two consumptions today
-  have hA₁mem : (P.withRate r₁ h₁).policy (a, z) ∈ Icc (0 : ℝ) assetCap :=
-    (P.withRate r₁ h₁).feasible_subset_region ((P.withRate r₁ h₁).policy_mem _)
-  have hA₂mem : (P.withRate r₂ h₂).policy (a, z) ∈ Icc (0 : ℝ) assetCap :=
-    (P.withRate r₂ h₂).feasible_subset_region ((P.withRate r₂ h₂).policy_mem _)
-  have hres₁ : (P.withRate r₁ h₁).resources (a, z) = P.income z + (1 + r₁) * a := by
-    simp only [resources, IncomeFluctuation.withRate_income, IncomeFluctuation.withRate_interest,
-      max_eq_right ha.1]
-  have hres₂ : (P.withRate r₂ h₂).resources (a, z) = P.income z + (1 + r₂) * a := by
-    simp only [resources, IncomeFluctuation.withRate_income, IncomeFluctuation.withRate_interest,
-      max_eq_right ha.1]
-  have hc₁ : (P.withRate r₁ h₁).consumptionFn z a
-      = P.income z + (1 + r₁) * a - (P.withRate r₁ h₁).policy (a, z) := by
-    simp only [consumptionFn, consumption, hres₁]
-  have hc₂ : (P.withRate r₂ h₂).consumptionFn z a
-      = P.income z + (1 + r₂) * a - (P.withRate r₂ h₂).policy (a, z) := by
-    simp only [consumptionFn, consumption, hres₂]
-  have hc₁pos : 0 < (P.withRate r₁ h₁).consumptionFn z a :=
-    (P.withRate r₁ h₁).consumptionFn_pos hpc₁ ha z
-  have hc₂pos : 0 < (P.withRate r₂ h₂).consumptionFn z a :=
-    (P.withRate r₂ h₂).consumptionFn_pos hpc₂ ha z
-  have hclt : (P.withRate r₁ h₁).consumptionFn z a < (P.withRate r₂ h₂).consumptionFn z a := by
-    rw [hc₁, hc₂]
-    have := mul_nonneg (sub_nonneg.mpr hr) ha.1
-    nlinarith
-  have hdu : du ((P.withRate r₂ h₂).consumptionFn z a)
-      < du ((P.withRate r₁ h₁).consumptionFn z a) :=
-    hanti (mem_Ioi.mpr hc₁pos) (mem_Ioi.mpr hc₂pos) hclt
-  -- next period's consumptions are positive
-  have hc₁' : ∀ z' : Z,
-      0 < (P.withRate r₁ h₁).consumptionFn z' ((P.withRate r₁ h₁).policy (a, z)) :=
-    fun z' => (P.withRate r₁ h₁).consumptionFn_pos hpc₁ hA₁mem z'
-  have hc₂' : ∀ z' : Z,
-      0 < (P.withRate r₂ h₂).consumptionFn z' ((P.withRate r₂ h₂).policy (a, z)) :=
-    fun z' => (P.withRate r₂ h₂).consumptionFn_pos hpc₂ hA₂mem z'
-  -- the Euler inequality at the higher rate: room under the cap
-  have hbv₂ := (P.withRate r₂ h₂).toExtended.bellman_valueFunction
-  have hroom₂ : (P.withRate r₂ h₂).policy (a, z) < (P.withRate r₂ h₂).maxSaving (a, z) := by
-    rw [maxSaving_eq]
-    refine lt_min (hslack₂ _ ha) ?_
-    have := hc₂pos
-    simp only [consumptionFn, consumption] at this
-    linarith
-  have hE₂ := (P.withRate r₂ h₂).euler_le (v := (P.withRate r₂ h₂).toExtended.valueFunction)
-    (z := z) (a := a) (A := (P.withRate r₂ h₂).policy (a, z))
-    (du := du ((P.withRate r₂ h₂).consumptionFn z a))
-    (du' := fun z' => du ((P.withRate r₂ h₂).consumptionFn z' ((P.withRate r₂ h₂).policy (a, z))))
-    ha (by rw [hbv₂]; exact congrFun (P.withRate r₂ h₂).policyOf_valueFunction _) hroom₂
-    (by rw [hbv₂]; exact hc₂pos) (by rw [hbv₂]; exact hderiv _ hc₂pos)
-    (fun z' => hc₂' z') (fun z' => hderiv _ (hc₂' z'))
-  -- the Euler inequality at the lower rate: room above the floor
-  have hbv₁ := (P.withRate r₁ h₁).toExtended.bellman_valueFunction
-  have hA₁pos : (0 : ℝ) < (P.withRate r₁ h₁).policy (a, z) := lt_of_le_of_lt hA₂mem.1 hcon
-  have hslackA₁ : ∀ z' : Z, (P.withRate r₁ h₁).policyOf (P.withRate r₁ h₁).toExtended.valueFunction
-      ((P.withRate r₁ h₁).policy (a, z), z')
-      < (P.withRate r₁ h₁).maxSaving ((P.withRate r₁ h₁).policy (a, z), z') := by
-    intro z'
-    rw [(P.withRate r₁ h₁).policyOf_valueFunction, maxSaving_eq]
-    refine lt_min (hslack₁ _ hA₁mem) ?_
-    have := hc₁' z'
-    simp only [consumptionFn, consumption] at this
-    linarith
-  have hE₁ := (P.withRate r₁ h₁).euler_ge (v := (P.withRate r₁ h₁).toExtended.valueFunction)
-    (z := z) (a := a) (A := (P.withRate r₁ h₁).policy (a, z))
-    (du := du ((P.withRate r₁ h₁).consumptionFn z a))
-    (du' := fun z' => du ((P.withRate r₁ h₁).consumptionFn z' ((P.withRate r₁ h₁).policy (a, z))))
-    ha (by rw [hbv₁]; exact congrFun (P.withRate r₁ h₁).policyOf_valueFunction _) hA₁pos hslackA₁
-    (by rw [hbv₁]; exact hc₁pos) (by rw [hbv₁]; exact hderiv _ hc₁pos)
-    (fun z' => hc₁' z') (fun z' => hderiv _ (hc₁' z'))
-  simp only [IncomeFluctuation.withRate_discount, IncomeFluctuation.withRate_interest,
-    IncomeFluctuation.withRate_transitionMatrix] at hE₁ hE₂
-  -- consumption rises with assets, so the higher-rate household's tomorrow is cheaper at `a'₁`
-  have hdu₂ : ∀ z' : Z,
-      du ((P.withRate r₂ h₂).consumptionFn z' ((P.withRate r₁ h₁).policy (a, z)))
-        ≤ du ((P.withRate r₂ h₂).consumptionFn z' ((P.withRate r₂ h₂).policy (a, z))) := by
-    intro z'
-    have hmono := (P.withRate r₂ h₂).consumptionFn_mono (z := z') hA₂mem hA₁mem hcon.le
-    exact hanti.antitoneOn (mem_Ioi.mpr (hc₂' z'))
-      (mem_Ioi.mpr ((P.withRate r₂ h₂).consumptionFn_pos hpc₂ hA₁mem z')) hmono
-  -- the elasticity condition at `b = a'₁`, summed against the transition row
-  have hsum : (1 + r₁) * ∑ z', P.transitionMatrix z z'
-        * du ((P.withRate r₁ h₁).consumptionFn z' ((P.withRate r₁ h₁).policy (a, z)))
-      ≤ (1 + r₂) * ∑ z', P.transitionMatrix z z'
-        * du ((P.withRate r₂ h₂).consumptionFn z' ((P.withRate r₂ h₂).policy (a, z))) := by
-    rw [Finset.mul_sum, Finset.mul_sum]
-    refine Finset.sum_le_sum fun z' _ => ?_
-    have hπ := P.transitionMatrix_nonneg z z'
-    have h1 := helas z'
-    have h2 := mul_le_mul_of_nonneg_left (hdu₂ z') hR₂.le
-    calc (1 + r₁) * (P.transitionMatrix z z'
-            * du ((P.withRate r₁ h₁).consumptionFn z' ((P.withRate r₁ h₁).policy (a, z))))
-        = P.transitionMatrix z z' * ((1 + r₁)
-            * du ((P.withRate r₁ h₁).consumptionFn z' ((P.withRate r₁ h₁).policy (a, z)))) := by
-          ring
-      _ ≤ P.transitionMatrix z z' * ((1 + r₂)
-            * du ((P.withRate r₂ h₂).consumptionFn z' ((P.withRate r₂ h₂).policy (a, z)))) :=
-          mul_le_mul_of_nonneg_left (le_trans h1 h2) hπ
-      _ = (1 + r₂) * (P.transitionMatrix z z'
-            * du ((P.withRate r₂ h₂).consumptionFn z' ((P.withRate r₂ h₂).policy (a, z)))) := by
-          ring
-  have := mul_le_mul_of_nonneg_left hsum hβ
-  linarith
+    (P.withRate r₁ h₁).policy (a, z) ≤ (P.withRate r₂ h₂).policy (a, z) :=
+  P.policy_le_policy_withRate_of_marginal_at' h₁ h₂ hr hderiv hanti hpc₁ hpc₂ hslack₁ hslack₂
+    ha ha.1 z helas
 
 /-- **Saving rises with the rate wherever `R·u'(c)` does**: the elasticity condition at every
 state gives `policy₁ ≤ policy₂` at every state. -/
@@ -269,6 +165,58 @@ theorem equilibriumRate_unique_of_marginal {rlo rhi α δ : ℝ} (hα0 : 0 < α)
 
 /-! ### CRRA, any risk aversion -/
 
+/-- **The minimal-MPC data at each rate, for CRRA.** A positive minimal MPC, the threshold
+inequality and the Euler corner at every rate of `[rlo, rhi]` give cap slack, a unique stationary
+distribution, and convergence to it from any start: the per-rate hypotheses of the general
+uniqueness theorems. -/
+theorem crra_slack_existsUnique_tendsto_of_minMPC {γ rlo rhi : ℝ} (hγ0 : 0 < γ)
+    (hu : P.u = crraUtility γ) (hunb : P.Unbounded) (hβ : 0 < (P.discount : ℝ))
+    (hβR : (P.discount : ℝ) * (1 + rhi) < 1)
+    (hκ : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, 0 < (P.withRate r hrr).minMPC γ)
+    (hthr : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
+      (1 - (P.withRate r hrr).minMPC γ) * (P.maxIncome + (1 + r) * assetCap) < assetCap)
+    (hmono : P.MonotoneTransitions) {z₀ : Z} (hz₀ : ∀ z : Z, P.income z₀ ≤ P.income z)
+    (hreach : ∀ z, 0 < P.transitionMatrix z z₀) {a₀ : ℝ} (ha₀ : 0 < a₀) (hle : a₀ ≤ assetCap)
+    (hcorn : ∀ r ∈ Icc rlo rhi, (P.discount : ℝ) * (1 + r) * P.minIncome ^ (-γ)
+      < (P.income z₀ + (1 + r) * a₀) ^ (-γ))
+    [MeasurableSpace Z] [BorelSpace Z] :
+    (∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ s : ℝ × Z,
+      s.1 ∈ Icc (0 : ℝ) assetCap → (P.withRate r hrr).policy s < assetCap) ∧
+    (∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
+      ∃! μ : ProbabilityMeasure P.State, (P.withRate r hrr).IsStationary μ) ∧
+    (∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ μ₀ μ : ProbabilityMeasure P.State,
+      (P.withRate r hrr).IsStationary μ →
+        Tendsto (fun m => (P.withRate r hrr).pushProb^[m] μ₀) atTop (𝓝 μ)) := by
+  have hβR' : ∀ r ∈ Icc rlo rhi, (P.discount : ℝ) * (1 + r) < 1 := fun r hr => by
+    nlinarith [hr.2, hβ]
+  have hpcAll : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
+      (P.withRate r hrr).PositiveConsumptionAll :=
+    fun r _ hrr => (P.withRate r hrr).positiveConsumptionAll_of_unbounded hunb
+  have hposIt : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ n : ℕ, ∀ z : Z,
+      ∀ a ∈ Icc (0 : ℝ) assetCap, 0 < (P.withRate r hrr).consumptionFnOf
+        (((P.withRate r hrr).toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z a :=
+    fun r hr hrr n z a ha =>
+      hpcAll r hr hrr _ ((P.withRate r hrr).concaveSlices_iterate_zero n) z a ha
+  have hthr' : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, (1 - (P.withRate r hrr).minMPC γ)
+      * ((P.withRate r hrr).maxIncome + (1 + (P.withRate r hrr).interest) * assetCap)
+      < assetCap := fun r hr hrr => hthr r hr hrr
+  have hβRw : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
+      ((P.withRate r hrr).discount : ℝ) * (1 + (P.withRate r hrr).interest) < 1 :=
+    fun r hr _ => hβR' r hr
+  refine ⟨fun r hr hrr s hs => ?_, fun r hr hrr => ?_, fun r hr hrr μ₀ μ hμ => ?_⟩
+  · -- cap slack from the minimal MPC
+    obtain ⟨a, z⟩ := s
+    exact (P.withRate r hrr).crra_policy_lt_cap_of_minMPC hγ0 hu rfl (hκ r hr hrr) hβ
+      (hβRw r hr hrr) (hposIt r hr hrr) (hthr' r hr hrr) hs z
+  · -- a unique stationary distribution at each rate
+    exact (P.withRate r hrr).crra_existsUnique_isStationary_of_euler_corner_monotone hγ0 hu rfl
+      (hκ r hr hrr) hβ (hβRw r hr hrr) (P.monotoneTransitions_withRate hmono hrr)
+      (hpcAll r hr hrr) (hthr' r hr hrr) hz₀ hreach ha₀ hle (hcorn r hr)
+  · -- reached from any start
+    exact (P.withRate r hrr).crra_tendsto_pushProb_of_euler_corner_monotone hγ0 hu rfl
+      (hκ r hr hrr) hβ (hβRw r hr hrr) (P.monotoneTransitions_withRate hmono hrr)
+      (hpcAll r hr hrr) (hthr' r hr hrr) hz₀ hreach ha₀ hle (hcorn r hr) μ₀ hμ
+
 /-- **CRRA with any `γ > 0`: the equilibrium rate is unique on `[rlo, rhi]` under the
 elasticity condition** `R c₁^{-γ} ≤ R' c₂^{-γ}`, with the Doeblin data supplied by the
 minimal-MPC chain at each rate: a positive minimal MPC, cap slack, the Euler corner. The
@@ -296,43 +244,13 @@ theorem crra_equilibriumRate_unique_of_marginal {γ rlo rhi α δ : ℝ} (hγ0 :
     (hμ₁ : (P.withRate r₁ hrr₁).IsStationary μ₁) (hμ₂ : (P.withRate r₂ hrr₂).IsStationary μ₂)
     (he₁ : P.aggregateCapital μ₁ = normalisedDemand α δ r₁)
     (he₂ : P.aggregateCapital μ₂ = normalisedDemand α δ r₂) : r₁ = r₂ := by
-  classical
-  -- per-rate facts
-  have hβR' : ∀ r ∈ Icc rlo rhi, (P.discount : ℝ) * (1 + r) < 1 := fun r hr => by
-    nlinarith [hr.2, hβ]
-  have hpcAll : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
-      (P.withRate r hrr).PositiveConsumptionAll :=
-    fun r _ hrr => (P.withRate r hrr).positiveConsumptionAll_of_unbounded hunb
-  have hposIt : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ n : ℕ, ∀ z : Z,
-      ∀ a ∈ Icc (0 : ℝ) assetCap, 0 < (P.withRate r hrr).consumptionFnOf
-        (((P.withRate r hrr).toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z a :=
-    fun r hr hrr n z a ha =>
-      hpcAll r hr hrr _ ((P.withRate r hrr).concaveSlices_iterate_zero n) z a ha
-  have hthr' : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, (1 - (P.withRate r hrr).minMPC γ)
-      * ((P.withRate r hrr).maxIncome + (1 + (P.withRate r hrr).interest) * assetCap)
-      < assetCap := fun r hr hrr => hthr r hr hrr
-  have hβRw : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
-      ((P.withRate r hrr).discount : ℝ) * (1 + (P.withRate r hrr).interest) < 1 :=
-    fun r hr _ => hβR' r hr
-  refine P.equilibriumRate_unique_of_marginal hα0 hα1 hδ hrlo hlohi
+  obtain ⟨hslack, huniq, htend⟩ := P.crra_slack_existsUnique_tendsto_of_minMPC hγ0 hu hunb hβ hβR
+    hκ hthr hmono hz₀ hreach ha₀ hle hcorn
+  exact P.equilibriumRate_unique_of_marginal hα0 hα1 hδ hrlo hlohi
     (du := fun c => c ^ (-γ)) (fun c hc => by rw [hu]; exact hasDerivAt_crraUtility γ hc)
     (fun x hx y _ hxy => Real.rpow_lt_rpow_of_neg hx hxy (by linarith))
     (fun r _ hrr => (P.withRate r hrr).positiveConsumption_of_unbounded hunb)
-    (fun r hr hrr s hs => ?_) helas ?_ ?_ h₁ h₂ hrr₁ hrr₂ hμ₁ hμ₂ he₁ he₂
-  · -- cap slack from the minimal MPC
-    obtain ⟨a, z⟩ := s
-    exact (P.withRate r hrr).crra_policy_lt_cap_of_minMPC hγ0 hu rfl (hκ r hr hrr) hβ
-      (hβRw r hr hrr) (hposIt r hr hrr) (hthr' r hr hrr) hs z
-  · -- a unique stationary distribution at each rate
-    intro r hr hrr
-    exact (P.withRate r hrr).crra_existsUnique_isStationary_of_euler_corner_monotone hγ0 hu rfl
-      (hκ r hr hrr) hβ (hβRw r hr hrr) (P.monotoneTransitions_withRate hmono hrr)
-      (hpcAll r hr hrr) (hthr' r hr hrr) hz₀ hreach ha₀ hle (hcorn r hr)
-  · -- reached from any start
-    intro r hr hrr μ₀ μ hμ
-    exact (P.withRate r hrr).crra_tendsto_pushProb_of_euler_corner_monotone hγ0 hu rfl
-      (hκ r hr hrr) hβ (hβRw r hr hrr) (P.monotoneTransitions_withRate hmono hrr)
-      (hpcAll r hr hrr) (hthr' r hr hrr) hz₀ hreach ha₀ hle (hcorn r hr) μ₀ hμ
+    hslack helas huniq htend h₁ h₂ hrr₁ hrr₂ hμ₁ hμ₂ he₁ he₂
 
 end IncomeFluctuation
 

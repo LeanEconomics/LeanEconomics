@@ -345,6 +345,20 @@ theorem assetHumanWealth_le_stageConsumption {γ : ℝ} (hγ0 : 0 < γ) (hu : P.
       rw [stageMPC_succ, div_mul_eq_mul_div, div_le_iff₀ hD]
       nlinarith [hXTc, hcapN, hκ, hR, hT0, hc0]
 
+/-- **The constraint-incidence bound.** Consumption is at least the finite-horizon propensity
+times cash on hand plus risk-adjusted human wealth, capped where the borrowing constraint bites.
+It follows from `assetHumanWealth_le_stageConsumption` via `riskHumanWealth_le_assetHumanWealth`.
+-/
+theorem riskHumanWealth_le_stageConsumption {γ : ℝ} (hγ0 : 0 < γ) (hu : P.u = crraUtility γ)
+    (hβ : 0 < (P.discount : ℝ)) (hd : P.Unbounded)
+    (hslack : ∀ j : ℕ, ∀ b ∈ Icc (0 : ℝ) assetCap, ∀ w : Z, P.stagePolicy j (b, w) < assetCap)
+    (k : ℕ) (z : Z) {a : ℝ} (ha : a ∈ Icc (0 : ℝ) assetCap) :
+    P.stageMPC γ k * (P.resources (a, z) + P.riskHumanWealth γ k z)
+      ≤ P.stageConsumption k z a := by
+  have hH := P.riskHumanWealth_le_assetHumanWealth hγ0 hβ k z ha.1
+  refine le_trans ?_ (P.assetHumanWealth_le_stageConsumption hγ0 hu hβ hd hslack k z ha)
+  exact mul_le_mul_of_nonneg_left (by linarith) (P.stageMPC_pos hγ0 hβ k).le
+
 end IncomeFluctuation
 
 end LeanEconomics

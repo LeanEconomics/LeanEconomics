@@ -3,7 +3,6 @@ Copyright (c) 2026 Robert Kirkby. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Kirkby
 -/
-import LeanEconomics.Equilibrium.DebtorRate
 import LeanEconomics.Equilibrium.InvariantRegion
 
 /-!
@@ -346,77 +345,9 @@ theorem policy_le_policy_withRate_of_slack_at {r₁ r₂ : ℝ} (h₁ : P.RateOK
     hslack₁ hslack₂ ha z (by simpa only [hmax] using helas)
   rwa [hmax', mul_zero, add_zero] at this
 
-/-- **The equilibrium rate is unique on `[rlo, rhi]` under the slack elasticity condition**, for
-any period utility, given the Doeblin data. -/
-theorem equilibriumRate_unique_of_slack {rlo rhi α δ : ℝ} (hα0 : 0 < α) (hα1 : α < 1)
-    (hδ : 0 < rlo + δ) (hrlo : 0 < 1 + rlo) (hlohi : rlo ≤ rhi)
-    {du : ℝ → ℝ} (hderiv : ∀ c : ℝ, 0 < c → HasDerivAt P.u (du c) c)
-    (hanti : StrictAntiOn du (Ioi (0 : ℝ))) (hdupos : ∀ c : ℝ, 0 < c → 0 < du c)
-    (hpc : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, (P.withRate r hrr).PositiveConsumption)
-    (hslack : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ s : ℝ × Z,
-      s.1 ∈ Icc (0 : ℝ) assetCap → (P.withRate r hrr).policy s < assetCap)
-    (helas : ∀ r ∈ Icc rlo rhi, ∀ r' ∈ Icc rlo rhi, r ≤ r' →
-      ∀ hrr : P.RateOK r, ∀ hrr' : P.RateOK r', ∀ a ∈ Icc (0 : ℝ) assetCap, ∀ z z' : Z,
-        (1 + r) * du ((P.withRate r hrr).consumptionFn z' ((P.withRate r hrr).policy (a, z)))
-            * du ((P.withRate r hrr).consumptionFn z a + (r' - r) * a)
-          ≤ (1 + r') * du ((P.withRate r' hrr').consumptionFn z' ((P.withRate r hrr).policy (a, z)))
-            * du ((P.withRate r hrr).consumptionFn z a))
-    [MeasurableSpace Z] [BorelSpace Z]
-    (huniq : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
-      ∃! μ : ProbabilityMeasure P.State, (P.withRate r hrr).IsStationary μ)
-    (htend : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ μ₀ μ : ProbabilityMeasure P.State,
-      (P.withRate r hrr).IsStationary μ →
-        Tendsto (fun m => (P.withRate r hrr).pushProb^[m] μ₀) atTop (𝓝 μ))
-    {r₁ r₂ : ℝ} (h₁ : r₁ ∈ Icc rlo rhi) (h₂ : r₂ ∈ Icc rlo rhi)
-    (hrr₁ : P.RateOK r₁) (hrr₂ : P.RateOK r₂)
-    {μ₁ μ₂ : ProbabilityMeasure P.State}
-    (hμ₁ : (P.withRate r₁ hrr₁).IsStationary μ₁) (hμ₂ : (P.withRate r₂ hrr₂).IsStationary μ₂)
-    (he₁ : P.aggregateCapital μ₁ = normalisedDemand α δ r₁)
-    (he₂ : P.aggregateCapital μ₂ = normalisedDemand α δ r₂) : r₁ = r₂ := by
-  classical
-  have hE : ∀ r : ℝ, ∃! μ : ProbabilityMeasure P.State,
-      (P.withRate (clampRate rlo rhi r)
-        (rateOK_of_floor_zero (one_add_clampRate_pos hrlo hlohi r))).IsStationary μ :=
-    fun r => huniq _ (clampRate_mem hlohi r) _
-  set ν : ℝ → ProbabilityMeasure P.State := fun r => (hE r).choose with hνdef
-  have hν : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, (P.withRate r hrr).IsStationary (ν r) := by
-    intro r hr hrr
-    have hc : clampRate rlo rhi r = r := clampRate_eq hr
-    rw [← P.withRate_congr hc _ hrr]
-    exact (hE r).choose_spec.1
-  have hid : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ μ : ProbabilityMeasure P.State,
-      (P.withRate r hrr).IsStationary μ → μ = ν r := by
-    intro r hr hrr μ hμ
-    have hc : clampRate rlo rhi r = r := clampRate_eq hr
-    refine (hE r).choose_spec.2 μ ?_
-    rw [P.withRate_congr hc _ hrr]
-    exact hμ
-  have hpol : ∀ r ∈ Icc rlo rhi, ∀ r' ∈ Icc rlo rhi, r ≤ r' →
-      ∀ s : ℝ × Z, s.1 ∈ Icc (0 : ℝ) assetCap →
-        (P.rateFamily hrlo hlohi r).policy s ≤ (P.rateFamily hrlo hlohi r').policy s := by
-    intro r hr r' hr' hle s hs
-    have hrok : P.RateOK r := rateOK_of_floor_zero (by linarith [hr.1])
-    have hr'ok : P.RateOK r' := rateOK_of_floor_zero (by linarith [hr'.1])
-    rw [P.rateFamily_eq _ _ hr hrok, P.rateFamily_eq _ _ hr' hr'ok]
-    obtain ⟨a, z⟩ := s
-    exact P.policy_le_policy_withRate_of_slack_at hrok hr'ok hle hderiv hanti hdupos (hpc r hr hrok)
-      (hpc r' hr' hr'ok) (hslack r hr hrok) (hslack r' hr' hr'ok) hs z
-      (helas r hr r' hr' hle hrok hr'ok a hs z)
-  have hmono : MonotoneOn (fun r => P.aggregateCapital (ν r)) (Icc rlo rhi) := by
-    refine P.monotoneOn_capitalSupply_of_policy_mono (P.rateFamily hrlo hlohi)
-      (fun _ _ _ _ => rfl) hpol
-      ⟨Measure.dirac (Classical.ofNonempty : P.State), inferInstance⟩ ν ?_
-    intro r hr
-    have hrr : P.RateOK r := rateOK_of_floor_zero (by linarith [hr.1])
-    rw [P.rateFamily_eq _ _ hr hrr]
-    exact htend r hr hrr _ _ (hν r hr hrr)
-  rw [hid r₁ h₁ hrr₁ μ₁ hμ₁] at he₁
-  rw [hid r₂ h₂ hrr₂ μ₂ hμ₂] at he₂
-  exact eq_of_monotoneOn_of_strictAntiOn hmono (normalisedDemand_strictAntiOn hα0 hα1 hδ)
-    h₁ h₂ he₁ he₂
-
-/-- **The same on an invariant interval `[0, ā]`**: the slack condition is needed only at
-`a ≤ ā`, and the coupling started at zero assets never leaves the interval. -/
+/-- **The equilibrium rate is unique on an invariant interval `[0, ā]` under the slack elasticity
+condition**: the slack condition is needed only at `a ≤ ā`, and the coupling started at zero
+assets never leaves the interval. -/
 theorem equilibriumRate_unique_of_slack_on {rlo rhi ā α δ : ℝ} (hα0 : 0 < α) (hα1 : α < 1)
     (hδ : 0 < rlo + δ) (hrlo : 0 < 1 + rlo) (hlohi : rlo ≤ rhi) (hā : 0 ≤ ā)
     {du : ℝ → ℝ} (hderiv : ∀ c : ℝ, 0 < c → HasDerivAt P.u (du c) c)
@@ -501,6 +432,38 @@ theorem equilibriumRate_unique_of_slack_on {rlo rhi ā α δ : ℝ} (hα0 : 0 < 
   exact eq_of_monotoneOn_of_strictAntiOn hmono (normalisedDemand_strictAntiOn hα0 hα1 hδ)
     h₁ h₂ he₁ he₂
 
+/-- **The equilibrium rate is unique on `[rlo, rhi]` under the slack elasticity condition**, for
+any period utility, given the Doeblin data. -/
+theorem equilibriumRate_unique_of_slack {rlo rhi α δ : ℝ} (hα0 : 0 < α) (hα1 : α < 1)
+    (hδ : 0 < rlo + δ) (hrlo : 0 < 1 + rlo) (hlohi : rlo ≤ rhi)
+    {du : ℝ → ℝ} (hderiv : ∀ c : ℝ, 0 < c → HasDerivAt P.u (du c) c)
+    (hanti : StrictAntiOn du (Ioi (0 : ℝ))) (hdupos : ∀ c : ℝ, 0 < c → 0 < du c)
+    (hpc : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, (P.withRate r hrr).PositiveConsumption)
+    (hslack : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ s : ℝ × Z,
+      s.1 ∈ Icc (0 : ℝ) assetCap → (P.withRate r hrr).policy s < assetCap)
+    (helas : ∀ r ∈ Icc rlo rhi, ∀ r' ∈ Icc rlo rhi, r ≤ r' →
+      ∀ hrr : P.RateOK r, ∀ hrr' : P.RateOK r', ∀ a ∈ Icc (0 : ℝ) assetCap, ∀ z z' : Z,
+        (1 + r) * du ((P.withRate r hrr).consumptionFn z' ((P.withRate r hrr).policy (a, z)))
+            * du ((P.withRate r hrr).consumptionFn z a + (r' - r) * a)
+          ≤ (1 + r') * du ((P.withRate r' hrr').consumptionFn z' ((P.withRate r hrr).policy (a, z)))
+            * du ((P.withRate r hrr).consumptionFn z a))
+    [MeasurableSpace Z] [BorelSpace Z]
+    (huniq : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
+      ∃! μ : ProbabilityMeasure P.State, (P.withRate r hrr).IsStationary μ)
+    (htend : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ μ₀ μ : ProbabilityMeasure P.State,
+      (P.withRate r hrr).IsStationary μ →
+        Tendsto (fun m => (P.withRate r hrr).pushProb^[m] μ₀) atTop (𝓝 μ))
+    {r₁ r₂ : ℝ} (h₁ : r₁ ∈ Icc rlo rhi) (h₂ : r₂ ∈ Icc rlo rhi)
+    (hrr₁ : P.RateOK r₁) (hrr₂ : P.RateOK r₂)
+    {μ₁ μ₂ : ProbabilityMeasure P.State}
+    (hμ₁ : (P.withRate r₁ hrr₁).IsStationary μ₁) (hμ₂ : (P.withRate r₂ hrr₂).IsStationary μ₂)
+    (he₁ : P.aggregateCapital μ₁ = normalisedDemand α δ r₁)
+    (he₂ : P.aggregateCapital μ₂ = normalisedDemand α δ r₂) : r₁ = r₂ :=
+  P.equilibriumRate_unique_of_slack_on hα0 hα1 hδ hrlo hlohi P.assetCap_nonneg hderiv hanti
+    hdupos hpc hslack (fun r _ hrr s _ _ => ((P.withRate r hrr).policy_mem_region s).2)
+    (fun r hr r' hr' hle hrr hrr' a ha _ z z' => helas r hr r' hr' hle hrr hrr' a ha z z')
+    huniq htend h₁ h₂ hrr₁ hrr₂ hμ₁ hμ₂ he₁ he₂
+
 /-- **CRRA, any `γ > 0`: uniqueness under the slack elasticity condition on an invariant
 interval.** The condition at `a ≤ ā`, with `b = a'(a, z)` tomorrow's assets at the lower rate:
 `R c(b,z')^{-γ} (c(a,z) + Δr·a)^{-γ} ≤ R' c'(b,z')^{-γ} c(a,z)^{-γ}`. The Doeblin data are the
@@ -532,40 +495,14 @@ theorem crra_equilibriumRate_unique_of_slack_on {γ rlo rhi ā α δ : ℝ} (hγ
     (hμ₁ : (P.withRate r₁ hrr₁).IsStationary μ₁) (hμ₂ : (P.withRate r₂ hrr₂).IsStationary μ₂)
     (he₁ : P.aggregateCapital μ₁ = normalisedDemand α δ r₁)
     (he₂ : P.aggregateCapital μ₂ = normalisedDemand α δ r₂) : r₁ = r₂ := by
-  classical
-  have hβR' : ∀ r ∈ Icc rlo rhi, (P.discount : ℝ) * (1 + r) < 1 := fun r hr => by
-    nlinarith [hr.2, hβ]
-  have hpcAll : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
-      (P.withRate r hrr).PositiveConsumptionAll :=
-    fun r _ hrr => (P.withRate r hrr).positiveConsumptionAll_of_unbounded hunb
-  have hposIt : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, ∀ n : ℕ, ∀ z : Z,
-      ∀ a ∈ Icc (0 : ℝ) assetCap, 0 < (P.withRate r hrr).consumptionFnOf
-        (((P.withRate r hrr).toExtended.bellman)^[n] (0 : (ℝ × Z) →ᵇ ℝ)) z a :=
-    fun r hr hrr n z a ha =>
-      hpcAll r hr hrr _ ((P.withRate r hrr).concaveSlices_iterate_zero n) z a ha
-  have hthr' : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r, (1 - (P.withRate r hrr).minMPC γ)
-      * ((P.withRate r hrr).maxIncome + (1 + (P.withRate r hrr).interest) * assetCap)
-      < assetCap := fun r hr hrr => hthr r hr hrr
-  have hβRw : ∀ r ∈ Icc rlo rhi, ∀ hrr : P.RateOK r,
-      ((P.withRate r hrr).discount : ℝ) * (1 + (P.withRate r hrr).interest) < 1 :=
-    fun r hr _ => hβR' r hr
-  refine P.equilibriumRate_unique_of_slack_on hα0 hα1 hδ hrlo hlohi hā
+  obtain ⟨hslack, huniq, htend⟩ := P.crra_slack_existsUnique_tendsto_of_minMPC hγ0 hu hunb hβ hβR
+    hκ hthr hmono hz₀ hreach ha₀ hle hcorn
+  exact P.equilibriumRate_unique_of_slack_on hα0 hα1 hδ hrlo hlohi hā
     (du := fun c => c ^ (-γ)) (fun c hc => by rw [hu]; exact hasDerivAt_crraUtility γ hc)
     (fun x hx y _ hxy => Real.rpow_lt_rpow_of_neg hx hxy (by linarith))
     (fun c hc => Real.rpow_pos_of_pos hc _)
     (fun r _ hrr => (P.withRate r hrr).positiveConsumption_of_unbounded hunb)
-    (fun r hr hrr s hs => ?_) hinv helas ?_ ?_ h₁ h₂ hrr₁ hrr₂ hμ₁ hμ₂ he₁ he₂
-  · obtain ⟨a, z⟩ := s
-    exact (P.withRate r hrr).crra_policy_lt_cap_of_minMPC hγ0 hu rfl (hκ r hr hrr) hβ
-      (hβRw r hr hrr) (hposIt r hr hrr) (hthr' r hr hrr) hs z
-  · intro r hr hrr
-    exact (P.withRate r hrr).crra_existsUnique_isStationary_of_euler_corner_monotone hγ0 hu rfl
-      (hκ r hr hrr) hβ (hβRw r hr hrr) (P.monotoneTransitions_withRate hmono hrr)
-      (hpcAll r hr hrr) (hthr' r hr hrr) hz₀ hreach ha₀ hle (hcorn r hr)
-  · intro r hr hrr μ₀ μ hμ
-    exact (P.withRate r hrr).crra_tendsto_pushProb_of_euler_corner_monotone hγ0 hu rfl
-      (hκ r hr hrr) hβ (hβRw r hr hrr) (P.monotoneTransitions_withRate hmono hrr)
-      (hpcAll r hr hrr) (hthr' r hr hrr) hz₀ hreach ha₀ hle (hcorn r hr) μ₀ hμ
+    hslack hinv helas huniq htend h₁ h₂ hrr₁ hrr₂ hμ₁ hμ₂ he₁ he₂
 
 end ZeroFloor
 
