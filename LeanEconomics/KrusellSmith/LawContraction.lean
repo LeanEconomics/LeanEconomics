@@ -21,7 +21,8 @@ only capital feeds back into prices. Conversely the same marginals give `DistLE 
 (`distLE_of_initMass_eq`), and `DistLE 0` gives `ν = ν'` (`DistLE.eq_of_zero`, Stone–Weierstrass:
 the asset-Lipschitz functions are a point-separating subalgebra).
 
-**The contraction** (`ContractionHyp.distLE_lawOfMotion`). Under Track A's hypotheses with
+**The contraction** (`ContractionHyp.distLE_lawOfMotion`, stated in `SlopeContraction.lean` like
+every theorem named from here on). Under Track A's hypotheses with
 `κ < 1`, if `DistLE d ν ν'` then tomorrow's distributions satisfy `DistLE (r d)`, where
 
   `r = R̄ + G / (1 − κ)`,   `G = ℓ C + A / m`
@@ -43,6 +44,10 @@ today's aggregate shock (as in Krusell–Smith's design of the employment proces
   `G r ^ T 2 assetCap / (1 − κ)`;
 * `IsSeqStateEquilibrium.eq_of_lawRate_lt_one`: **uniqueness** of the sequence-state equilibrium
   with given marginals when `r < 1`.
+
+This file holds the distance and the constants `policyGain` and `lawRate`. The theorems on the
+contraction and on the sequence state are the case `θ = R̄` (`ContractionHyp.toSlope`) of the
+slope versions in `SlopeContraction.lean`.
 -/
 
 open Set Filter Topology BoundedContinuousFunction MeasureTheory
@@ -213,11 +218,6 @@ theorem DistLE.eq_of_zero {ν ν' : Measure M.AState} [IsFiniteMeasure ν] [IsFi
 
 /-! ### Distributions down the tree from two roots -/
 
-/-- The distribution gap down the tree from a gap `d₀` at the root. -/
-def gapFrom (θ d₀ : ℝ) (P : List Z → ℝ) : List Z → ℝ
-  | [] => d₀
-  | _ :: h => θ * gapFrom θ d₀ P h + P h
-
 variable (z₀ : Z)
 
 /-- **Distributions from two roots drift apart by at most the gap from the root distance.** -/
@@ -228,44 +228,10 @@ theorem integral_nodeDist_sub_le_of_distLE (μ₀ μ₁ : Measure M.AState) [IsP
     {d₀ : ℝ} (h0 : DistLE d₀ μ₀ μ₁) :
     ∀ (h : List Z) {L : ℝ}, 0 ≤ L → ∀ {f : M.AState →ᵇ ℝ}, AssetLip L f →
       |∫ x, f x ∂(M.nodeDist z₀ μ₀ K h) - ∫ x, f x ∂(M.nodeDist z₀ μ₁ K' h)|
-        ≤ L * gapFrom M.returnBound d₀ P h
-  | [], L, hL, f, hf => h0 L hL f hf
-  | z' :: h, L, hL, f, hf => by
-    have := M.isProbabilityMeasure_nodeDist z₀ μ₀ K h
-    have := M.isProbabilityMeasure_nodeDist z₀ μ₁ K' h
-    have hR0 : 0 ≤ M.returnBound :=
-      (M.grossReturn_nonneg z₀ 0 0).trans (M.grossReturn_le z₀ 0 0)
-    have hd : ∫ x, f x ∂(M.nodeDist z₀ μ₀ K (z' :: h))
-        = ∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₀ K h) :=
-      M.integral_pushNode z₀ K h z' _ f
-    have hd' : ∫ x, f x ∂(M.nodeDist z₀ μ₁ K' (z' :: h))
-        = ∫ x, M.expectedNext z₀ K' h z' f x ∂(M.nodeDist z₀ μ₁ K' h) :=
-      M.integral_pushNode z₀ K' h z' _ f
-    rw [hd, hd']
-    -- same integrand, different distributions
-    have h1 := integral_nodeDist_sub_le_of_distLE μ₀ μ₁ K K' P hP h0 h (mul_nonneg hR0 hL)
-      (M.assetLip_expectedNext z₀ K h z' hL hf)
-    -- same distribution, different integrands
-    have h2 : |∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₁ K' h)
-        - ∫ x, M.expectedNext z₀ K' h z' f x ∂(M.nodeDist z₀ μ₁ K' h)| ≤ L * P h := by
-      rw [← integral_sub ((M.expectedNext z₀ K h z' f).integrable _)
-        ((M.expectedNext z₀ K' h z' f).integrable _)]
-      have := norm_integral_le_of_norm_le_const (μ := M.nodeDist z₀ μ₁ K' h)
-        (f := fun x => M.expectedNext z₀ K h z' f x - M.expectedNext z₀ K' h z' f x)
-        (C := L * P h) (Filter.Eventually.of_forall fun x => by
-          rw [Real.norm_eq_abs]
-          exact (M.abs_expectedNext_sub_le z₀ K K' h z' hf x).trans
-            (mul_le_mul_of_nonneg_left (hP h x) hL))
-      rwa [probReal_univ, mul_one, Real.norm_eq_abs] at this
-    calc |∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₀ K h)
-          - ∫ x, M.expectedNext z₀ K' h z' f x ∂(M.nodeDist z₀ μ₁ K' h)|
-        ≤ |∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₀ K h)
-            - ∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₁ K' h)|
-          + |∫ x, M.expectedNext z₀ K h z' f x ∂(M.nodeDist z₀ μ₁ K' h)
-            - ∫ x, M.expectedNext z₀ K' h z' f x ∂(M.nodeDist z₀ μ₁ K' h)| :=
-          abs_sub_le _ _ _
-      _ ≤ M.returnBound * L * gapFrom M.returnBound d₀ P h + L * P h := add_le_add h1 h2
-      _ = L * gapFrom M.returnBound d₀ P (z' :: h) := by simp only [gapFrom]; ring
+        ≤ L * gapFrom M.returnBound d₀ P h := by
+  have : Nonempty Z := ⟨z₀⟩
+  exact M.integral_nodeDist_sub_le_gapFrom z₀ M.returnBound_nonneg savingSlope_returnBound
+    μ₀ μ₁ K K' P hP h0
 
 /-! ### The contraction -/
 
@@ -290,278 +256,10 @@ theorem lawRate_nonneg [Nonempty Z] (hκ : H.κ < 1) : 0 ≤ H.lawRate :=
 theorem weighted_gapFrom [Nonempty Z] {c d : ℝ} (hc : 0 ≤ c) (hd : 0 ≤ d) :
     ∀ h : List Z, H.lam ^ h.length * gapFrom M.returnBound d
         (fun h : List Z => c / H.lam ^ h.length) h
-      ≤ d + H.lam * c / (1 - H.lam * M.returnBound)
-  | [] => by
-    simp only [gapFrom, List.length_nil, pow_zero, one_mul]
-    have := div_nonneg (mul_nonneg H.lam_pos.le hc) (sub_nonneg.2 H.lam_return_lt.le)
-    linarith
-  | z :: h => by
-    have ih := weighted_gapFrom hc hd h
-    set G := H.lam * c / (1 - H.lam * M.returnBound)
-    have hG : G * (1 - H.lam * M.returnBound) = H.lam * c :=
-      div_mul_cancel₀ _ (ne_of_gt (sub_pos.2 H.lam_return_lt))
-    have hne : H.lam ^ h.length ≠ 0 := (pow_pos H.lam_pos _).ne'
-    have e : H.lam ^ (z :: h).length * gapFrom M.returnBound d
-          (fun h : List Z => c / H.lam ^ h.length) (z :: h)
-        = H.lam * M.returnBound * (H.lam ^ h.length * gapFrom M.returnBound d
-          (fun h : List Z => c / H.lam ^ h.length) h) + H.lam * c := by
-      simp only [gapFrom, List.length_cons, pow_succ]
-      field_simp
-    rw [e]
-    have hlr : 0 ≤ H.lam * M.returnBound := mul_nonneg H.lam_pos.le M.returnBound_nonneg
-    have h1 := mul_le_mul_of_nonneg_left ih hlr
-    have h2 : H.lam * M.returnBound * d ≤ d :=
-      mul_le_of_le_one_left hd H.lam_return_lt.le
-    have h3 : H.lam * M.returnBound * (d + G) = H.lam * M.returnBound * d
-        + H.lam * M.returnBound * G := by ring
-    have h4 : H.lam * M.returnBound * G + H.lam * c = G := by linarith [hG]
-    linarith
-
-variable {z : Z} {ν ν' : ProbabilityMeasure M.AState} {d : ℝ}
-
-/-- **The equilibrium capital paths from two distributions** are within `d / (1 − κ)` in the
-weighted norm. -/
-theorem eqPath_gap (hκ : H.κ < 1) (hd : DistLE d (ν : Measure M.AState) ν') (h : List Z) :
-    H.lam ^ h.length * |M.eqPath z ν h - M.eqPath z ν' h| ≤ d / (1 - H.κ) := by
-  have : Nonempty Z := ⟨z⟩
-  have hm := hd.initMass_eq
-  have hd0 := hd.nonneg
-  have h1κ : 0 < 1 - H.κ := sub_pos.2 hκ
-  set K := M.eqPath z ν
-  set K' := M.eqPath z ν'
-  set m₀ := M.initMass (ν : Measure M.AState)
-  have eK : ∀ h, K h = ∫ x, M.assets x
-      ∂(M.nodeDist z (ν : Measure M.AState) (M.pricePath z m₀ K) h) :=
-    fun h => M.eqPath_spec z ν h
-  have eK' : ∀ h, K' h = ∫ x, M.assets x
-      ∂(M.nodeDist z (ν' : Measure M.AState) (M.pricePath z m₀ K') h) := by
-    intro h
-    rw [show m₀ = M.initMass (ν' : Measure M.AState) from hm]
-    exact M.eqPath_spec z ν' h
-  -- one step: a weighted bound `b` gives `d + κ b`
-  have step : ∀ b, 0 ≤ b → (∀ h : List Z, H.lam ^ h.length * |K h - K' h| ≤ b) →
-      ∀ h : List Z, H.lam ^ h.length * |K h - K' h| ≤ d + H.κ * b := by
-    intro b hb0 hb h
-    set c := H.policyGain * b
-    have hc : 0 ≤ c := mul_nonneg H.policyGain_nonneg hb0
-    have hP : ∀ h (x : M.AState),
-        |M.policy z (M.pricePath z m₀ K) (x.1, ⟨x.2.idio, h⟩)
-          - M.policy z (M.pricePath z m₀ K') (x.1, ⟨x.2.idio, h⟩)|
-          ≤ (fun h : List Z => c / H.lam ^ h.length) h := by
-      intro h x
-      rw [le_div_iff₀ (pow_pos H.lam_pos _), mul_comm]
-      exact H.weighted_policy_gap z m₀ K K' hb0 hb (x.1, ⟨x.2.idio, h⟩)
-    have hi := M.integral_nodeDist_sub_le_of_distLE z (ν : Measure M.AState) ν' _ _ _ hP hd h
-      zero_le_one assetLip_assets
-    rw [← eK, ← eK', one_mul] at hi
-    calc _ ≤ H.lam ^ h.length * gapFrom M.returnBound d
-          (fun h : List Z => c / H.lam ^ h.length) h :=
-          mul_le_mul_of_nonneg_left hi (pow_nonneg H.lam_pos.le _)
-      _ ≤ d + H.lam * c / (1 - H.lam * M.returnBound) := H.weighted_gapFrom hc hd0 h
-      _ = d + H.κ * b := by simp only [c, ContractionBase.κ, policyGain]; ring
-  -- iterate from the bound `assetCap`
-  have hb : ∀ h, |K h - K' h| ≤ M.assetCap := by
-    intro h
-    have h1 := M.meanCapital_mem z (ν : Measure M.AState) (M.pricePath z m₀ K) h
-    have h2 := M.meanCapital_mem z (ν' : Measure M.AState) (M.pricePath z m₀ K') h
-    have e1 : K h = M.meanCapital z (ν : Measure M.AState) (M.pricePath z m₀ K) h := eK h
-    have e2 : K' h = M.meanCapital z (ν' : Measure M.AState) (M.pricePath z m₀ K') h := eK' h
-    rw [← e1] at h1
-    rw [← e2] at h2
-    exact abs_sub_le_iff.2 ⟨by linarith [h1.2, h2.1], by linarith [h1.1, h2.2]⟩
-  have hcap : 0 ≤ M.assetCap := M.assetCap_pos.le
-  have hiter : ∀ n : ℕ, ∀ h : List Z,
-      H.lam ^ h.length * |K h - K' h| ≤ d / (1 - H.κ) + H.κ ^ n * M.assetCap := by
-    intro n
-    induction n with
-    | zero =>
-      intro h
-      rw [pow_zero, one_mul]
-      have := div_nonneg hd0 h1κ.le
-      calc _ ≤ 1 * |K h - K' h| :=
-            mul_le_mul_of_nonneg_right (pow_le_one₀ H.lam_pos.le H.lam_le_one) (abs_nonneg _)
-        _ ≤ M.assetCap := by rw [one_mul]; exact hb h
-        _ ≤ _ := by linarith
-    | succ n ih =>
-      intro h
-      have hb0 : 0 ≤ d / (1 - H.κ) + H.κ ^ n * M.assetCap :=
-        add_nonneg (div_nonneg hd0 h1κ.le) (mul_nonneg (pow_nonneg H.κ_nonneg n) hcap)
-      have := step _ hb0 ih h
-      have e : d + H.κ * (d / (1 - H.κ) + H.κ ^ n * M.assetCap)
-          = d / (1 - H.κ) + H.κ ^ (n + 1) * M.assetCap := by
-        field_simp
-        ring
-      rwa [e] at this
-  have hlim : Tendsto (fun n : ℕ => d / (1 - H.κ) + H.κ ^ n * M.assetCap) atTop
-      (𝓝 (d / (1 - H.κ) + 0 * M.assetCap)) :=
-    tendsto_const_nhds.add
-      ((tendsto_pow_atTop_nhds_zero_of_lt_one H.κ_nonneg hκ).mul tendsto_const_nhds)
-  rw [zero_mul, add_zero] at hlim
-  exact ge_of_tendsto' hlim fun n => hiter n h
-
-/-- **Today's saving policies from two distributions** differ by at most `G d / (1 − κ)`. -/
-theorem recursivePolicy_gap (hκ : H.κ < 1) (hd : DistLE d (ν : Measure M.AState) ν')
-    (x : M.AState) :
-    |M.recursivePolicy z ν x - M.recursivePolicy z ν' x| ≤ H.policyGain * (d / (1 - H.κ)) := by
-  have : Nonempty Z := ⟨z⟩
-  have hm := hd.initMass_eq
-  have hη0 : 0 ≤ d / (1 - H.κ) := div_nonneg hd.nonneg (sub_pos.2 hκ).le
-  have := H.weighted_policy_gap z (M.initMass (ν : Measure M.AState)) (M.eqPath z ν)
-    (M.eqPath z ν') hη0 (fun h => H.eqPath_gap hκ hd h) (x.1, ⟨x.2.idio, []⟩)
-  simp only [List.length_nil, pow_zero, one_mul] at this
-  unfold recursivePolicy
-  rw [← hm]
-  exact this
-
-/-- **The law of motion contracts at the rate `r = R̄ + G / (1 − κ)`.** -/
-theorem distLE_lawOfMotion (hκ : H.κ < 1) (hd : DistLE d (ν : Measure M.AState) ν') (z' : Z) :
-    DistLE (H.lawRate * d) (M.lawOfMotion z ν z' : Measure M.AState) (M.lawOfMotion z ν' z') := by
-  have : Nonempty Z := ⟨z⟩
-  have hm := hd.initMass_eq
-  have hη0 : 0 ≤ d / (1 - H.κ) := div_nonneg hd.nonneg (sub_pos.2 hκ).le
-  set m₀ := M.initMass (ν : Measure M.AState)
-  set c := H.policyGain * (d / (1 - H.κ))
-  have hP : ∀ h (x : M.AState),
-      |M.policy z (M.pricePath z m₀ (M.eqPath z ν)) (x.1, ⟨x.2.idio, h⟩)
-        - M.policy z (M.pricePath z m₀ (M.eqPath z ν')) (x.1, ⟨x.2.idio, h⟩)|
-        ≤ (fun h : List Z => c / H.lam ^ h.length) h := by
-    intro h x
-    rw [le_div_iff₀ (pow_pos H.lam_pos _), mul_comm]
-    exact H.weighted_policy_gap z m₀ _ _ hη0 (fun h => H.eqPath_gap hκ hd h) (x.1, ⟨x.2.idio, h⟩)
-  intro L hL f hf
-  have hi := M.integral_nodeDist_sub_le_of_distLE z (ν : Measure M.AState) ν' _ _ _ hP hd [z']
-    hL hf
-  change |∫ x, f x ∂(M.nodeDist z (ν : Measure M.AState) (M.pricePath z m₀ (M.eqPath z ν)) [z'])
-      - ∫ x, f x ∂(M.nodeDist z (ν' : Measure M.AState)
-        (M.pricePath z (M.initMass (ν' : Measure M.AState)) (M.eqPath z ν')) [z'])| ≤ _
-  rw [← hm]
-  refine hi.trans (le_of_eq ?_)
-  simp only [gapFrom, List.length_nil, pow_zero, div_one, c, lawRate]
-  ring
+      ≤ d + H.lam * c / (1 - H.lam * M.returnBound) :=
+  weighted_gapFrom_le H.lam_pos M.returnBound_nonneg H.lam_return_lt hc hd
 
 end ContractionHyp
-
-/-! ### Fading memory, burn-in, matching and uniqueness on the sequence state -/
-
-namespace IsSeqStateEquilibrium
-
-variable (H : M.ContractionHyp) (hκ : H.κ < 1) {μ : History Z → ProbabilityMeasure M.AState}
-  (hμ : M.IsSeqStateEquilibrium μ)
-include H hκ hμ
-
-/-- Under the contraction hypotheses, tomorrow's distribution is the law of motion of today's. -/
-theorem eq_lawOfMotion_tail (ω : History Z) :
-    μ ω = M.lawOfMotion (ω 1) (μ (History.tail ω)) (ω 0) := by
-  have := hμ.eq_lawOfMotion (H.uniqueSequentialEquilibrium hκ) (History.tail ω) (ω 0)
-  rwa [History.cons_head_tail] at this
-
-/-- **Fading memory**: histories agreeing over their last `T + 1` shocks carry distributions
-within `r ^ T · 2 assetCap`, when idiosyncratic marginals depend only on today's shock. -/
-theorem distLE_of_agree
-    (hm : ∀ ω ω' : History Z, ω 0 = ω' 0 →
-      M.initMass (μ ω : Measure M.AState) = M.initMass (μ ω' : Measure M.AState)) :
-    ∀ (T : ℕ) (ω ω' : History Z), (∀ n ≤ T, ω n = ω' n) →
-      DistLE (H.lawRate ^ T * (2 * M.assetCap)) (μ ω : Measure M.AState) (μ ω') := by
-  intro T
-  induction T with
-  | zero =>
-    intro ω ω' hag
-    rw [pow_zero, one_mul]
-    exact distLE_of_initMass_eq (hm ω ω' (hag 0 le_rfl))
-  | succ T ih =>
-    intro ω ω' hag
-    have ih' := ih (History.tail ω) (History.tail ω') fun n hn => hag (n + 1) (by omega)
-    rw [hμ.eq_lawOfMotion_tail H hκ ω, hμ.eq_lawOfMotion_tail H hκ ω', hag 0 (by omega),
-      hag 1 (by omega)]
-    have e : H.lawRate ^ (T + 1) * (2 * M.assetCap)
-        = H.lawRate * (H.lawRate ^ T * (2 * M.assetCap)) := by ring
-    rw [e]
-    exact H.distLE_lawOfMotion hκ ih' (ω' 0)
-
-/-- **Burn-in**: the distribution today is within `r ^ T · 2 assetCap` of the one reached by
-starting from any `ν` with the right idiosyncratic marginal, `T` periods back, and running the
-law of motion along the realized shocks. -/
-theorem distLE_run :
-    ∀ (T : ℕ) (ω : History Z) (ν : ProbabilityMeasure M.AState),
-      M.initMass (ν : Measure M.AState) = M.initMass (μ (History.drop T ω) : Measure M.AState) →
-      DistLE (H.lawRate ^ T * (2 * M.assetCap)) (μ ω : Measure M.AState)
-        ((run M.lawMap T ω ν : ProbabilityMeasure M.AState) : Measure M.AState) := by
-  intro T
-  induction T with
-  | zero =>
-    intro ω ν hν
-    rw [pow_zero, one_mul]
-    exact distLE_of_initMass_eq hν.symm
-  | succ T ih =>
-    intro ω ν hν
-    have ih' := ih (History.tail ω) ν hν
-    rw [hμ.eq_lawOfMotion_tail H hκ ω]
-    have e : H.lawRate ^ (T + 1) * (2 * M.assetCap)
-        = H.lawRate * (H.lawRate ^ T * (2 * M.assetCap)) := by ring
-    rw [e]
-    exact H.distLE_lawOfMotion hκ ih' (ω 0)
-
-/-- **Matched expectations, saving**: at histories agreeing over their last `T + 1` shocks,
-saving differs by at most `G r ^ T 2 assetCap / (1 − κ)` at every household state. -/
-theorem seqPolicy_gap_of_agree
-    (hm : ∀ ω ω' : History Z, ω 0 = ω' 0 →
-      M.initMass (μ ω : Measure M.AState) = M.initMass (μ ω' : Measure M.AState))
-    (T : ℕ) {ω ω' : History Z} (hag : ∀ n ≤ T, ω n = ω' n)
-    (a : ↥(Icc (0 : ℝ) M.assetCap)) (e : E) :
-    |(M.seqPolicy μ ω a e : ℝ) - M.seqPolicy μ ω' a e|
-      ≤ H.policyGain * (H.lawRate ^ T * (2 * M.assetCap) / (1 - H.κ)) := by
-  have hU := H.uniqueSequentialEquilibrium hκ
-  rw [hμ.seqPolicy_eq_recursivePolicy hU ω a e, hμ.seqPolicy_eq_recursivePolicy hU ω' a e,
-    hag 0 (Nat.zero_le T)]
-  exact H.recursivePolicy_gap hκ (hμ.distLE_of_agree H hκ hm T ω ω' hag) (a, ⟨e⟩)
-
-/-- **Matched expectations, capital**: at histories agreeing over their last `T + 1` shocks,
-capital at every future node `g` differs by at most `r ^ T 2 assetCap / ((1 − κ) λ^{|g|})`. -/
-theorem seqCapital_gap_of_agree
-    (hm : ∀ ω ω' : History Z, ω 0 = ω' 0 →
-      M.initMass (μ ω : Measure M.AState) = M.initMass (μ ω' : Measure M.AState))
-    (T : ℕ) {ω ω' : History Z} (hag : ∀ n ≤ T, ω n = ω' n) (g : List Z) :
-    H.lam ^ g.length * |M.seqCapital μ ω g - M.seqCapital μ ω' g|
-      ≤ H.lawRate ^ T * (2 * M.assetCap) / (1 - H.κ) := by
-  have hU := H.uniqueSequentialEquilibrium hκ
-  rw [hμ.seqCapital_eq_eqPath hU ω, hμ.seqCapital_eq_eqPath hU ω', hag 0 (Nat.zero_le T)]
-  exact H.eqPath_gap hκ (hμ.distLE_of_agree H hκ hm T ω ω' hag) g
-
-/-- **Uniqueness**: when `r < 1`, two sequence-state equilibria with the same idiosyncratic
-marginals at every history are equal. -/
-theorem eq_of_lawRate_lt_one (hr : H.lawRate < 1) {μ' : History Z → ProbabilityMeasure M.AState}
-    (hμ' : M.IsSeqStateEquilibrium μ')
-    (hm : ∀ ω : History Z,
-      M.initMass (μ ω : Measure M.AState) = M.initMass (μ' ω : Measure M.AState)) :
-    μ = μ' := by
-  have hT : ∀ (T : ℕ) (ω : History Z),
-      DistLE (H.lawRate ^ T * (2 * M.assetCap)) (μ ω : Measure M.AState) (μ' ω) := by
-    intro T
-    induction T with
-    | zero =>
-      intro ω
-      rw [pow_zero, one_mul]
-      exact distLE_of_initMass_eq (hm ω)
-    | succ T ih =>
-      intro ω
-      rw [hμ.eq_lawOfMotion_tail H hκ ω, hμ'.eq_lawOfMotion_tail H hκ ω]
-      have e : H.lawRate ^ (T + 1) * (2 * M.assetCap)
-          = H.lawRate * (H.lawRate ^ T * (2 * M.assetCap)) := by ring
-      rw [e]
-      exact H.distLE_lawOfMotion hκ (ih (History.tail ω)) (ω 0)
-  funext ω
-  have : Nonempty Z := ⟨ω 0⟩
-  apply ProbabilityMeasure.toMeasure_injective
-  refine eq_of_forall_assetLip fun L hL f hf => ?_
-  have hlim : Tendsto (fun T : ℕ => L * (H.lawRate ^ T * (2 * M.assetCap))) atTop
-      (𝓝 (L * (0 * (2 * M.assetCap)))) :=
-    tendsto_const_nhds.mul
-      ((tendsto_pow_atTop_nhds_zero_of_lt_one (H.lawRate_nonneg hκ) hr).mul tendsto_const_nhds)
-  rw [zero_mul, mul_zero] at hlim
-  have h0 := ge_of_tendsto' hlim fun T => hT T ω L hL f hf
-  exact sub_eq_zero.1 (abs_nonpos_iff.1 h0)
-
-end IsSeqStateEquilibrium
 
 end KSModel
 

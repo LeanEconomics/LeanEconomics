@@ -15,9 +15,10 @@ Milestone MR4d of `MINIMAL_STATE_PLAN.md`: discharge the slackness hypotheses of
 **Slackness of the consumption floor along the iterates** (`KSInada`, any utility with the
 marginal Inada condition). The argument of `KSInada.floorLevel_le_consumption` works against any
 continuation with concave slices bounded by `valueBound`, not only the value function
-(`floorLevel_le_consumptionOf`), and every Bellman iterate from `0` is so bounded
-(`abs_iterate_le`). So with the floor at `floorLevel / 2`, consumption is strictly above it along
-every iterate of every price path.
+(`floorLevel_le_consumptionOf`, the case `r = inadaRadius` of `min_radius_le_consumptionOf`,
+which bounds consumption below by `min r (incomeFloor / 4)` for any Inada radius `r`), and every
+Bellman iterate from `0` is so bounded (`abs_iterate_le`). So with the floor at `floorLevel / 2`,
+consumption is strictly above it along every iterate of every price path.
 
 **Slackness of the asset cap** (`policyOf_lt_assetCap`): if the largest cash on hand, less the
 floor, is below the cap, no saving can reach it. That holds when gross returns are below one and
@@ -160,23 +161,27 @@ theorem contOf_sub_le (w : (P.toModel c hc hcy).State →ᵇ ℝ) (hw : ∀ s, |
   nlinarith [hprod, hx0]
 
 /-- **Consumption against any bounded continuation with concave slices is at least
-`floorLevel`.** -/
-theorem floorLevel_le_consumptionOf (w : (P.toModel c hc hcy).State →ᵇ ℝ)
+`min r (incomeFloor / 4)`** for any radius `r` below which marginal utility beats
+`β · slopeConst + 1`. -/
+theorem min_radius_le_consumptionOf {r : ℝ}
+    (hr : ∀ c₁ c₂, c₁ ∈ Ioi 0 → c₁ < c₂ → c₂ ≤ r →
+      (P.discount * P.slopeConst + 1) * (c₂ - c₁) ≤ P.utility c₂ - P.utility c₁)
+    (w : (P.toModel c hc hcy).State →ᵇ ℝ)
     (hw : ∀ s, |w s| ≤ P.valueBound) (hwc : (P.toModel c hc hcy).ConcaveSlices w)
     (s : (P.toModel c hc hcy).State) :
-    P.floorLevel ≤ (P.toModel c hc hcy).consumptionOf z₀ K w s := by
+    min r (P.incomeFloor / 4) ≤ (P.toModel c hc hcy).consumptionOf z₀ K w s := by
   have hMu : (P.toModel c hc hcy).utility = P.utility := rfl
   have hMd : (P.toModel c hc hcy).discount = P.discount := rfl
   have hyf := P.incomeFloor_pos
   have hβ : 0 ≤ P.discount := P.discount_pos.le
   by_contra hlt
   rw [not_le] at hlt
-  set fl := P.floorLevel with hfl
+  set fl := min r (P.incomeFloor / 4) with hfl
   set p := (P.toModel c hc hcy).policyOf z₀ K w s with hpdef
   set cash := (P.toModel c hc hcy).cash z₀ K s with hcash
   have hcons : (P.toModel c hc hcy).consumptionOf z₀ K w s = cash - p := rfl
   rw [hcons] at hlt
-  have hfδ : fl ≤ P.inadaRadius := min_le_left _ _
+  have hfδ : fl ≤ r := min_le_left _ _
   have hf4 : fl ≤ P.incomeFloor / 4 := min_le_right _ _
   have hpm := (P.toModel c hc hcy).policyOf_mem z₀ K w s
   have hcons' : c ≤ cash - p := le_sub_comm.1 (hpm.2.trans (min_le_right _ _))
@@ -195,10 +200,18 @@ theorem floorLevel_le_consumptionOf (w : (P.toModel c hc hcy).State →ᵇ ℝ)
   have hslope := P.contOf_sub_le hc hcy z₀ w hw hwc s hlow (by linarith) hpA
   rw [show p - (p - h) = h by ring] at hslope
   have hscaled := mul_le_mul_of_nonneg_left hslope hβ
-  have hmarg := P.inadaRadius_spec (mem_Ioi.2 (hc.trans_le hcons')) (by linarith) hfδ
+  have hmarg := hr _ _ (mem_Ioi.2 (hc.trans_le hcons')) (by linarith) hfδ
   have he : fl - (cash - p) = h := by rw [hh]
   rw [he] at hmarg
   nlinarith [P.slopeConst_nonneg]
+
+/-- **Consumption against any bounded continuation with concave slices is at least
+`floorLevel`.** -/
+theorem floorLevel_le_consumptionOf (w : (P.toModel c hc hcy).State →ᵇ ℝ)
+    (hw : ∀ s, |w s| ≤ P.valueBound) (hwc : (P.toModel c hc hcy).ConcaveSlices w)
+    (s : (P.toModel c hc hcy).State) :
+    P.floorLevel ≤ (P.toModel c hc hcy).consumptionOf z₀ K w s :=
+  P.min_radius_le_consumptionOf hc hcy z₀ K (fun _ _ => P.inadaRadius_spec) w hw hwc s
 
 /-- **The floor is slack along every Bellman iterate**, when it is below `floorLevel`. -/
 theorem slackOf_iterate (hcf : c < P.floorLevel) (n : ℕ) :

@@ -4,12 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Kirkby
 -/
 import LeanEconomics.KrusellSmith.CRRAContraction
-import LeanEconomics.KrusellSmith.LawContraction
+import LeanEconomics.KrusellSmith.SlopeContraction
 
 /-!
 # Small capital shares: the contraction conditions hold
 
-Analytic closure of Track A (`CRRAContraction.lean`) and of LS4 (`LawContraction.lean`) for CRRA
+Analytic closure of Track A (`CRRAContraction.lean`) and of LS4 (`SlopeContraction.lean`) for CRRA
 utility and clamped Cobb–Douglas prices: **there is a capital share `α₀ > 0` below which both
 contraction conditions hold**, `κ < 1` (uniqueness of sequential equilibrium, recursive
 equilibrium on the minimal state) and `r < 1` (the law of motion contracts).
@@ -27,8 +27,8 @@ continuous at `α = 0`, where the expressions still make sense (`x ^ 0 = 1`). At
 By continuity the strict inequalities persist for small `α > 0` (`exists_smallShare`). In
 particular (`smallShare_contraction`), for such shares the CRRA model has a unique sequential
 equilibrium from every state, and a `ContractionHyp` with `κ < 1` and `lawRate < 1`, so every
-result of `LawContraction.lean` applies: fading memory, burn-in, explicit matching bounds and
-uniqueness of the sequence-state equilibrium.
+`ContractionHyp` result of `SlopeContraction.lean` applies: fading memory, burn-in, explicit
+matching bounds and uniqueness of the sequence-state equilibrium.
 -/
 
 open Set Filter Topology MeasureTheory
@@ -301,7 +301,7 @@ theorem exists_smallShare :
 
 /-- **For small capital shares, the CRRA economy has a unique sequential equilibrium and a law
 of motion that contracts**: a `ContractionHyp` with `κ < 1` and `lawRate < 1`, so every result of
-`LawContraction.lean` (fading memory, burn-in, explicit matching bounds, uniqueness of the
+`SlopeContraction.lean` (fading memory, burn-in, explicit matching bounds, uniqueness of the
 sequence-state equilibrium) applies. -/
 theorem smallShare_contraction :
     ∃ α₀ > 0, ∀ α (h0 : 0 < α), α < α₀ → ∃ hα : α < 1,
