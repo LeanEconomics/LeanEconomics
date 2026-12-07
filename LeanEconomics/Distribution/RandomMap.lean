@@ -114,11 +114,8 @@ theorem coe_pushProb (μ : ProbabilityMeasure X) :
 
 /-- Integration against a bounded continuous function is weakly continuous. -/
 theorem continuous_integral_bcf (h : X →ᵇ ℝ) :
-    Continuous fun ν : ProbabilityMeasure X ↦ ∫ x, h x ∂(ν : Measure X) := by
-  rw [continuous_iff_continuousAt]
-  intro μ
-  exact ProbabilityMeasure.tendsto_iff_forall_integral_tendsto.mp
-    (tendsto_id : Tendsto id (𝓝 μ) (𝓝 μ)) h
+    Continuous fun ν : ProbabilityMeasure X ↦ ∫ x, h x ∂(ν : Measure X) :=
+  ProbabilityMeasure.continuous_integral_boundedContinuousFunction h
 
 omit [BorelSpace X] in
 theorem abs_integral_le (ν : Measure X) [IsProbabilityMeasure ν] (h : X →ᵇ ℝ) :

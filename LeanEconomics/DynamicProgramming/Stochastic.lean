@@ -88,16 +88,9 @@ theorem continuous_uncurry_objective (v : S →ᵇ ℝ) : Continuous ↿(D.objec
 
 /-- An average of values of `v` is no larger than the size of `v`. This is where `p ≥ 0`
 and `∑ p = 1` first do their work. -/
-theorem abs_expectation_le (v : S →ᵇ ℝ) (p : S × A) : |D.expectation v p| ≤ ‖v‖ := by
-  calc |D.expectation v p| ≤ ∑ z, |D.prob z p * v (D.transition z p)| :=
-        Finset.abs_sum_le_sum_abs _ _
-    _ = ∑ z, D.prob z p * |v (D.transition z p)| := by
-        refine Finset.sum_congr rfl fun z _ => ?_
-        rw [abs_mul, abs_of_nonneg (D.prob_nonneg z p)]
-    _ ≤ ∑ z, D.prob z p * ‖v‖ := by
-        refine Finset.sum_le_sum fun z _ => mul_le_mul_of_nonneg_left ?_ (D.prob_nonneg z p)
-        simpa [Real.norm_eq_abs] using v.norm_coe_le_norm (D.transition z p)
-    _ = ‖v‖ := by rw [← Finset.sum_mul, D.prob_sum, one_mul]
+theorem abs_expectation_le (v : S →ᵇ ℝ) (p : S × A) : |D.expectation v p| ≤ ‖v‖ :=
+  abs_sum_mul_le_of_sum_eq_one (fun z => D.prob_nonneg z p) (D.prob_sum p) fun z => by
+    simpa [Real.norm_eq_abs] using v.norm_coe_le_norm (D.transition z p)
 
 theorem abs_objective_le (v : S →ᵇ ℝ) (s : S) (a : A) :
     |D.objective v s a| ≤ ‖D.reward‖ + D.discount * ‖v‖ := by
@@ -124,11 +117,9 @@ theorem bellmanFn_le (v : S →ᵇ ℝ) {s : S} {c : ℝ}
   maxValue_le (D.feasible_nonempty s) h
 
 theorem abs_bellmanFn_le (v : S →ᵇ ℝ) (s : S) :
-    |D.bellmanFn v s| ≤ ‖D.reward‖ + D.discount * ‖v‖ := by
-  obtain ⟨a, ha⟩ := D.feasible_nonempty s
-  rw [abs_le]
-  refine ⟨?_, D.bellmanFn_le v fun b _ => (le_abs_self _).trans (D.abs_objective_le v s b)⟩
-  exact le_trans (neg_le_of_abs_le (D.abs_objective_le v s a)) (D.le_bellmanFn v ha)
+    |D.bellmanFn v s| ≤ ‖D.reward‖ + D.discount * ‖v‖ :=
+  abs_maxValue_le (D.continuous_uncurry_objective v) (D.feasible_nonempty s)
+    (D.isCompact_feasible s) fun b _ => D.abs_objective_le v s b
 
 /-- The **stochastic Bellman operator** on bounded continuous functions. -/
 noncomputable def bellman (v : S →ᵇ ℝ) : S →ᵇ ℝ :=
@@ -181,13 +172,9 @@ theorem blackwell : Blackwell D.discount D.bellman where
 /-- The supremum is attained: an optimal action exists at every state. -/
 theorem exists_optimal_action (v : S →ᵇ ℝ) (s : S) :
     ∃ a ∈ D.feasible s, D.bellman v s = D.objective v s a ∧
-      ∀ b ∈ D.feasible s, D.objective v s b ≤ D.objective v s a := by
-  obtain ⟨a, ha, hmax⟩ :=
-    argmax_nonempty (D.continuous_uncurry_objective v) (D.feasible_nonempty s)
-      (D.isCompact_feasible s)
-  exact ⟨a, ha,
-    maxValue_eq (D.continuous_uncurry_objective v) (D.isCompact_feasible s) ⟨ha, hmax⟩,
-    fun b hb => isMaxOn_iff.mp hmax b hb⟩
+      ∀ b ∈ D.feasible s, D.objective v s b ≤ D.objective v s a :=
+  exists_maxValue_eq (D.continuous_uncurry_objective v) (D.feasible_nonempty s)
+    (D.isCompact_feasible s)
 
 section ValueFunction
 

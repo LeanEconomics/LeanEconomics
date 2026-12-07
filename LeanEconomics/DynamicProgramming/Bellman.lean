@@ -128,11 +128,9 @@ theorem bellmanFn_le (v : S →ᵇ ℝ) {s : S} {c : ℝ}
   maxValue_le (D.feasible_nonempty s) h
 
 theorem abs_bellmanFn_le (v : S →ᵇ ℝ) (s : S) :
-    |D.bellmanFn v s| ≤ ‖D.reward‖ + D.discount * ‖v‖ := by
-  obtain ⟨a, ha⟩ := D.feasible_nonempty s
-  rw [abs_le]
-  refine ⟨?_, D.bellmanFn_le v fun b _ => (le_abs_self _).trans (D.abs_objective_le v s b)⟩
-  exact le_trans (neg_le_of_abs_le (D.abs_objective_le v s a)) (D.le_bellmanFn v ha)
+    |D.bellmanFn v s| ≤ ‖D.reward‖ + D.discount * ‖v‖ :=
+  abs_maxValue_le (D.continuous_uncurry_objective v) (D.feasible_nonempty s)
+    (D.isCompact_feasible s) fun b _ => D.abs_objective_le v s b
 
 /-- The **Bellman operator** on bounded continuous functions. Continuity of the image is
 Berge's maximum theorem; boundedness is `abs_bellmanFn_le`. -/
@@ -179,13 +177,9 @@ theorem blackwell : Blackwell D.discount D.bellman where
 optimal action. This is what makes a greedy policy well defined. -/
 theorem exists_optimal_action (v : S →ᵇ ℝ) (s : S) :
     ∃ a ∈ D.feasible s, D.bellman v s = D.objective v s a ∧
-      ∀ b ∈ D.feasible s, D.objective v s b ≤ D.objective v s a := by
-  obtain ⟨a, ha, hmax⟩ :=
-    argmax_nonempty (D.continuous_uncurry_objective v) (D.feasible_nonempty s)
-      (D.isCompact_feasible s)
-  exact ⟨a, ha,
-    maxValue_eq (D.continuous_uncurry_objective v) (D.isCompact_feasible s) ⟨ha, hmax⟩,
-    fun b hb => isMaxOn_iff.mp hmax b hb⟩
+      ∀ b ∈ D.feasible s, D.objective v s b ≤ D.objective v s a :=
+  exists_maxValue_eq (D.continuous_uncurry_objective v) (D.feasible_nonempty s)
+    (D.isCompact_feasible s)
 
 /-- The maximiser correspondence of the one-period problem is upper hemicontinuous, by the
 second half of Berge's theorem. -/

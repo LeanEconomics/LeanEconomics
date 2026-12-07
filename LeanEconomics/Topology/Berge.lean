@@ -171,6 +171,22 @@ theorem maxValue_eq (hf : Continuous ↿f) (hΓc : IsCompact (Γ x)) {y : Y}
   le_antisymm (maxValue_le ⟨y, hy.1⟩ fun z hz => isMaxOn_iff.mp hy.2 z hz)
     (le_maxValue hf hΓc hy.1)
 
+/-- The value of the problem is attained: some feasible choice achieves it and beats every
+other feasible choice. -/
+theorem exists_maxValue_eq (hf : Continuous ↿f) (hΓne : (Γ x).Nonempty)
+    (hΓc : IsCompact (Γ x)) :
+    ∃ y ∈ Γ x, maxValue f Γ x = f x y ∧ ∀ z ∈ Γ x, f x z ≤ f x y := by
+  obtain ⟨y, hy, hmax⟩ := argmax_nonempty hf hΓne hΓc
+  exact ⟨y, hy, maxValue_eq hf hΓc ⟨hy, hmax⟩, fun z hz => isMaxOn_iff.mp hmax z hz⟩
+
+/-- A bound on the size of the objective over the constraint set bounds the value. -/
+theorem abs_maxValue_le (hf : Continuous ↿f) (hΓne : (Γ x).Nonempty) (hΓc : IsCompact (Γ x))
+    (h : ∀ y ∈ Γ x, |f x y| ≤ c) : |maxValue f Γ x| ≤ c := by
+  obtain ⟨y, hy⟩ := hΓne
+  rw [abs_le]
+  exact ⟨(neg_le_of_abs_le (h y hy)).trans (le_maxValue hf hΓc hy),
+    maxValue_le ⟨y, hy⟩ fun z hz => (le_abs_self _).trans (h z hz)⟩
+
 /-- **Berge's maximum theorem**, the maximiser half: the set of maximisers is upper
 hemicontinuous. It need not be lower hemicontinuous -- a maximiser can appear abruptly when
 a tie is reached -- which is why the conclusion is one-sided. -/

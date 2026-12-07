@@ -111,16 +111,9 @@ theorem continuous_markovFn (h : P.State →ᵇ ℝ) : Continuous (P.markovFn h)
   continuous_finsetSum _ fun z' _ =>
     (P.continuous_prob z').mul (h.continuous.comp (P.continuous_nextState z'))
 
-theorem abs_markovFn_le (h : P.State →ᵇ ℝ) (s : P.State) : |P.markovFn h s| ≤ ‖h‖ := by
-  calc |P.markovFn h s| ≤ ∑ z', |P.prob s z' * h (P.nextState s z')| :=
-        Finset.abs_sum_le_sum_abs _ _
-    _ = ∑ z', P.prob s z' * |h (P.nextState s z')| := by
-        refine Finset.sum_congr rfl fun z' _ => ?_
-        rw [abs_mul, abs_of_nonneg (P.prob_nonneg s z')]
-    _ ≤ ∑ z', P.prob s z' * ‖h‖ := by
-        refine Finset.sum_le_sum fun z' _ => mul_le_mul_of_nonneg_left ?_ (P.prob_nonneg s z')
-        simpa [Real.norm_eq_abs] using h.norm_coe_le_norm (P.nextState s z')
-    _ = ‖h‖ := by rw [← Finset.sum_mul, P.prob_sum, one_mul]
+theorem abs_markovFn_le (h : P.State →ᵇ ℝ) (s : P.State) : |P.markovFn h s| ≤ ‖h‖ :=
+  abs_sum_mul_le_of_sum_eq_one (P.prob_nonneg s) (P.prob_sum s) fun z' => by
+    simpa [Real.norm_eq_abs] using h.norm_coe_le_norm (P.nextState s z')
 
 /-- **The Markov operator.** `markovOp h` is the expected value of `h` next period. That it
 is again bounded and *continuous* is the Feller property. -/
