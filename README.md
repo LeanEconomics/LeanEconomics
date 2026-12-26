@@ -77,6 +77,25 @@ obtained from one-sided perturbations and secant slopes, in the manner of Clause
 (2020), because the value function of a constrained household is not known to be
 differentiable where the constraint binds.
 
+## Related repositories
+
+Textbook formalisations and other results live in sibling repositories of the
+[LeanEconomics organisation](https://github.com/LeanEconomics), each with its own source maps and
+proof checks:
+
+- [LeanMicroeconomics](https://github.com/LeanEconomics/LeanMicroeconomics): microeconomic theory, game theory, auctions,
+  contracts, mechanism design and decision theory, following Kreps; Mas-Colell, Whinston and Green
+  (MWG); Tirole; Osborne and Rubinstein; and others.
+- [DynamicProgramming](https://github.com/LeanEconomics/DynamicProgramming): dynamic programming and recursive methods, following
+  Sargent and Stachurski; Stokey, Lucas and Prescott; Ljungqvist and Sargent; and others.
+- [EconomicGrowth](https://github.com/LeanEconomics/EconomicGrowth): Solow–Swan, Uzawa and Ramsey–Cass–Koopmans, and Acemoglu's
+  *Introduction to Modern Economic Growth*.
+- [InternationalEconomics](https://github.com/LeanEconomics/InternationalEconomics): international macroeconomics and trade,
+  following Obstfeld and Rogoff, and Feenstra.
+- [MonetaryEconomics](https://github.com/LeanEconomics/MonetaryEconomics): monetary economics, following Galí, Woodford, Cochrane,
+  Bilbiie, and Nosal and Rocheteau.
+- [LeanEconometrics](https://github.com/LeanEconomics/LeanEconometrics): econometric theory, following Hayashi and Hansen.
+
 ## Building
 
 Install [elan](https://github.com/leanprover/elan). Then, from the repository root:
